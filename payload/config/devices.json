@@ -1,0 +1,7 @@
+{
+  "devices": [
+    { "name": "_example_phone", "type": "adb", "serial": "R5CT1234ABC", "note": "names starting with _example are ignored" },
+    { "name": "_example_pi", "type": "ssh", "host": "192.168.1.50", "user": "pi", "port": 22, "key": "", "note": "run: dev keysetup <name>" },
+    { "name": "_example_router", "type": "telnet", "host": "192.168.1.1", "user": "admin", "port": 23, "passEnv": "ROUTER_PASS", "note": "password comes from env var, never stored here" }
+  ]
+}

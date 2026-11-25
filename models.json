@@ -1,0 +1,68 @@
+{
+  "_note": "Catalog used by the recommender. sizeGB = download size of the chosen quant (approx). quality: 1-10 for agentic/coding work. Files verified on Hugging Face, November 2026.",
+  "models": [
+    {
+      "id": "qwen3.8-27b", "name": "Qwen3.8 27B", "family": "Qwen", "type": "dense", "totalB": 27, "activeB": 27,
+      "repo": "unsloth/Qwen3.8-27B-GGUF", "mmproj": "mmproj-F16.gguf", "vision": true,
+      "quants": [ { "q": "UD-Q4_K_XL", "file": "Qwen3.8-27B-UD-Q4_K_XL.gguf", "sizeGB": 17.5 },
+                  { "q": "UD-IQ4_XS", "file": "Qwen3.8-27B-UD-IQ4_XS.gguf", "sizeGB": 15.5 },
+                  { "q": "UD-Q3_K_XL", "file": "Qwen3.8-27B-UD-Q3_K_XL.gguf", "sizeGB": 13.6 } ],
+      "quality": 10, "uses": ["agent", "coding", "general"], "ctx": 131072,
+      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+      "notes": "Strongest local agent/coding model. Needs ~20 GB VRAM to run fully on GPU (24 GB card)."
+    },
+    {
+      "id": "qwen3.6-27b", "name": "Qwen3.6 27B", "family": "Qwen", "type": "dense", "totalB": 27, "activeB": 27,
+      "repo": "unsloth/Qwen3.6-27B-GGUF", "mmproj": "mmproj-F16.gguf", "vision": true,
+      "quants": [ { "q": "UD-Q4_K_XL", "file": "Qwen3.6-27B-UD-Q4_K_XL.gguf", "sizeGB": 17.0 },
+                  { "q": "IQ4_XS", "file": "Qwen3.6-27B-IQ4_XS.gguf", "sizeGB": 15.4 } ],
+      "quality": 9, "uses": ["agent", "coding", "general"], "ctx": 131072,
+      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+      "notes": "Excellent dense coder; Qwen3.8 27B is newer and preferred when it fits."
+    },
+    {
+      "id": "qwen3.6-35b-a3b", "name": "Qwen3.6 35B-A3B", "family": "Qwen", "type": "moe", "totalB": 35, "activeB": 3,
+      "repo": "unsloth/Qwen3.6-35B-A3B-GGUF", "mmproj": "mmproj-F16.gguf", "vision": true,
+      "quants": [ { "q": "UD-Q4_K_XL", "file": "Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf", "sizeGB": 22.4 },
+                  { "q": "UD-Q4_K_S", "file": "Qwen3.6-35B-A3B-UD-Q4_K_S.gguf", "sizeGB": 20.9 },
+                  { "q": "UD-IQ4_XS", "file": "Qwen3.6-35B-A3B-UD-IQ4_XS.gguf", "sizeGB": 17.7 } ],
+      "quality": 8, "uses": ["agent", "coding", "general"], "ctx": 131072,
+      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+      "notes": "MoE with 3B active: fast even when most weights live in system RAM. Best pick for 6-16 GB GPUs with 32 GB+ RAM."
+    },
+    {
+      "id": "gpt-oss-20b", "name": "gpt-oss 20B", "family": "OpenAI", "type": "moe", "totalB": 21, "activeB": 3.6,
+      "repo": "ggml-org/gpt-oss-20b-GGUF", "mmproj": null, "vision": false,
+      "quants": [ { "q": "MXFP4", "file": "gpt-oss-20b-MXFP4.gguf", "sizeGB": 12.1 } ],
+      "quality": 7, "uses": ["agent", "coding", "general"], "ctx": 131072,
+      "sampling": "--temp 1.0 --top-p 1.0 --top-k 0",
+      "notes": "Strong tool calling, fits a 16 GB GPU fully; with expert offload also fine on 8 GB + 16 GB RAM. No vision."
+    },
+    {
+      "id": "gemma-4-12b", "name": "Gemma 4 12B", "family": "Google", "type": "dense", "totalB": 12, "activeB": 12,
+      "repo": "unsloth/gemma-4-12b-it-GGUF", "mmproj": "mmproj-F16.gguf", "vision": true,
+      "quants": [ { "q": "Q4_K_M", "file": "gemma-4-12b-it-Q4_K_M.gguf", "sizeGB": 7.4 },
+                  { "q": "UD-Q4_K_XL", "file": "gemma-4-12b-it-UD-Q4_K_XL.gguf", "sizeGB": 7.6 } ],
+      "quality": 6, "uses": ["general", "coding"], "ctx": 131072,
+      "sampling": "--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0",
+      "notes": "Good all-rounder for 10-12 GB GPUs. Google Gemma license."
+    },
+    {
+      "id": "qwen3.5-9b", "name": "Qwen3.5 9B", "family": "Qwen", "type": "dense", "totalB": 9, "activeB": 9,
+      "repo": "unsloth/Qwen3.5-9B-GGUF", "mmproj": "mmproj-F16.gguf", "vision": true,
+      "quants": [ { "q": "UD-Q4_K_XL", "file": "Qwen3.5-9B-UD-Q4_K_XL.gguf", "sizeGB": 6.0 },
+                  { "q": "Q4_K_M", "file": "Qwen3.5-9B-Q4_K_M.gguf", "sizeGB": 5.7 } ],
+      "quality": 5, "uses": ["general", "coding", "fast"], "ctx": 131072,
+      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+      "notes": "Fast small model for 8 GB GPUs or 16 GB RAM laptops."
+    },
+    {
+      "id": "qwen3.5-4b", "name": "Qwen3.5 4B", "family": "Qwen", "type": "dense", "totalB": 4, "activeB": 4,
+      "repo": "unsloth/Qwen3.5-4B-GGUF", "mmproj": "mmproj-F16.gguf", "vision": true,
+      "quants": [ { "q": "Q4_K_M", "file": "Qwen3.5-4B-Q4_K_M.gguf", "sizeGB": 2.7 } ],
+      "quality": 3, "uses": ["general", "fast"], "ctx": 131072,
+      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+      "notes": "For weak hardware (no GPU, 8-16 GB RAM). Simple tasks only; not reliable as an autonomous agent."
+    }
+  ]
+}

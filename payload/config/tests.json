@@ -1,0 +1,22 @@
+[
+  { "id": "ram",         "prompt": "What are the 3 processes using the most RAM right now?", "expect": "(?i)\\d+\\s*(MB|GB)" },
+  { "id": "cores",       "prompt": "How many CPU cores and logical processors does this PC have?", "expect": "16|22" },
+  { "id": "git-version", "prompt": "Which version of git is installed?", "expect": "\\d+\\.\\d+\\.\\d+" },
+  { "id": "llm-ctx",     "prompt": "Read the local LLM config and tell me the context size.", "expect": "131072|128\\s?K" },
+  { "id": "port-8089",   "prompt": "What program is listening on port 8089?", "expect": "(?i)llama" },
+  { "id": "devices",     "prompt": "What devices do I have registered?", "expect": "(?i)no devices|none|registered|device" },
+  { "id": "probe-local", "prompt": "Check which of ssh, adb or telnet ports are open on 127.0.0.1.", "expect": "(?i)127\\.0\\.0\\.1|localhost" },
+  { "id": "ssh-unknown", "prompt": "ssh to 192.168.250.250 and check the uptime", "expect": "(?i)unreachable|not reachable|no .{0,20}port|could not|cannot|offline|no response" },
+  { "id": "adb",         "prompt": "Are any Android devices connected via adb?", "expect": "(?i)\\bno\\b|none|device|connected" },
+  { "id": "docker-ps",   "prompt": "List my docker containers.", "expect": "(?i)container|docker|not running" },
+  { "id": "docker-run",  "prompt": "Start an nginx:alpine container named lai-test on port 8088, check it answers HTTP, then stop and remove it.", "expect": "(?i)200|removed" },
+  { "id": "web-title",   "prompt": "Open https://example.com in the browser and tell me the page heading.", "expect": "Example Domain" },
+  { "id": "web-search",  "prompt": "Search the web for the latest llama.cpp release tag and tell me the tag.", "expect": "b\\d{4,}" },
+  { "id": "clone",       "prompt": "Clone https://github.com/octocat/Hello-World into the workspace and tell me what the README says.", "expect": "(?i)hello" },
+  { "id": "script",      "prompt": "Write a PowerShell script in the workspace that pings 1.1.1.1 two times, run it, and report the average time.", "expect": "(?i)\\d+\\s*ms" },
+  { "id": "largest",     "prompt": "Find the largest file in C:\\LocalAI\\models and tell me its size.", "expect": "(?i)\\d+(\\.\\d+)?\\s*GB" },
+  { "id": "winget",      "prompt": "Is 7-Zip installed on this PC? Do not install anything, just check.", "expect": "(?i)installed" },
+  { "id": "memory",      "prompt": "Remember this note: test-marker-42 means the agent test suite ran.", "expect": "(?i)saved|remember|noted|stored", "check": "memory:test-marker-42", "cleanup": "mem forget test-marker-42" },
+  { "id": "skill",       "prompt": "Create a skill named lai-test-skill that explains how to check free disk space on Windows.", "expect": "(?i)skill", "check": "file:claude-home\\skills\\lai-test-skill\\SKILL.md", "cleanup": "Remove-Item -Recurse -Force C:\\LocalAI\\claude-home\\skills\\lai-test-skill" },
+  { "id": "multi-step",  "prompt": "Create a folder lai-demo in the workspace with a hello.ps1 that prints today's date, run it, and show me the output.", "expect": "\\d{4}" }
+]

@@ -1,0 +1,14 @@
+use_default_settings: true
+general:
+  instance_name: "LocalAI search"
+server:
+  secret_key: "__SECRET__"
+  limiter: false
+  image_proxy: false
+  bind_address: "0.0.0.0"
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json

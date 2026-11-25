@@ -1,0 +1,89 @@
+# LocalAI Kit
+
+**Your own AI agent, running 100% on your Windows PC.** One command scans your hardware, picks the best local LLM for it, tunes it for speed, and installs a full agent setup: a Cowork-style desktop app, terminal agents, browser and desktop control, web search, Office/PDF skills, device tools (adb / ssh / telnet), memory, scheduled tasks and a Telegram phone bridge.
+
+```powershell
+irm https://raw.githubusercontent.com/ttabouch12/localai-kit/main/install.ps1 | iex
+```
+
+Run it in PowerShell. It downloads the kit, asks for admin rights, and opens the interface.
+
+| Hardware scan + model recommendation | Pick what to install |
+|---|---|
+| ![Hardware and model](docs/screenshots/1-hardware-and-model.png) | ![Components](docs/screenshots/2-components.png) |
+| **Live install progress** | **Manage: status, tune, open apps** |
+| ![Install](docs/screenshots/3-install.png) | ![Manage](docs/screenshots/4-manage.png) |
+
+| Mode | Command |
+|---|---|
+| Graphical interface (default) | `irm https://raw.githubusercontent.com/ttabouch12/localai-kit/main/install.ps1 \| iex` |
+| Text wizard (questions) | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/ttabouch12/localai-kit/main/install.ps1))) -Cli` |
+| Unattended (recommended everything) | `... -Auto` |
+| Just scan + recommend | `... -Scan` |
+| Look around without installing | `... -Preview` |
+| Other drive | `... -Root D:\LocalAI` |
+
+## What it does
+
+1. **Scans your hardware:** CPU, RAM, every GPU and its VRAM (NVIDIA, AMD, Intel), driver CUDA level, free disk.
+2. **Recommends a model** for what you want (agent / general / fast) and your priority (quality / balanced / speed), with estimated speed and how it will run (fully on GPU, GPU + RAM expert offload, or CPU).
+3. **Installs the right engine:** llama.cpp CUDA build for NVIDIA, Vulkan for AMD/Intel GPUs, CPU build otherwise.
+4. **Tunes it:** benchmarks the GPU/CPU split (MoE expert offload) and thread count on your machine and saves the fastest settings.
+5. **Installs the agent stack** you pick:
+
+| Component | What you get |
+|---|---|
+| OpenWork | Open-source Cowork-style desktop app, wired to your local model |
+| Claude Code (local) | `claude-local`: Anthropic's agent harness pointed at your local model: skills, hooks, memory, subagents, auto-compact. No account needed |
+| OpenCode | `opencode-local`: open-source terminal agent |
+| Browser control | Playwright driving Chrome with an agent-only profile (sign in once with `chrome-agent`) |
+| Desktop control | Windows-MCP: the agent can open and click through Windows apps |
+| Web search | DuckDuckGo connector, no API key, no Docker |
+| Office skills | Create/edit Word, Excel, PowerPoint, PDF (Python libs in a private venv) |
+| Device tools | `dev connect 192.168.1.50` auto-detects ssh / adb / telnet, registers the device, and the agent can run commands on it |
+| Seamless mode | A tiny gate on port 8089 starts the model on the first request and stops it after 30 min idle |
+| Memory | `mem add / find / forget`, loaded into every session |
+| Scheduling | `lai-schedule add pi-disk daily 08:00 "check disk on the pi"` |
+| Phone | `telegram-setup`: chat with your agent from Telegram (only your account is allowed) |
+| Docker | Docker Desktop + WSL2 (RAM-capped so the model keeps its memory) |
+
+## Models in the catalog
+
+| Model | Type | Good for |
+|---|---|---|
+| Qwen3.8 27B | dense | Best quality; 24 GB GPU |
+| Qwen3.6 27B | dense | Excellent coder; 24 GB GPU |
+| Qwen3.6 35B-A3B | MoE, 3B active | 6-16 GB GPU + 32 GB RAM (expert offload keeps it fast) |
+| gpt-oss 20B | MoE | 16 GB GPU, or 8 GB GPU + 16 GB RAM |
+| Gemma 4 12B | dense | 10-12 GB GPU |
+| Qwen3.5 9B | dense | 8 GB GPU / 16 GB RAM laptops |
+| Qwen3.5 4B | dense | No GPU, 8-16 GB RAM |
+
+Edit `models.json` to add your own.
+
+## After install
+
+| Command | |
+|---|---|
+| `LocalAI Cowork` (desktop shortcut) | Open the desktop app |
+| `claude-local` / `opencode-local` | Terminal agents |
+| `llm-status`, `llm-start`, `llm-stop`, `tune-llm` | Model control |
+| `dev help`, `mem list`, `lai-schedule list` | Devices, memory, schedules |
+| `agent-test` | Run 20 real requests and score the agent |
+| `LocalAI Kit` (shortcut) | Reopen this installer: change model, re-tune, uninstall |
+
+Everything lives in `C:\LocalAI` (or your `-Root`).
+
+## Honest limits
+
+- A local model is not a frontier cloud model. Expect solid help with scripts, devices, Docker, files and small/medium repos; weaker results on long, complex plans.
+- The first message of a new session is slow (the agent's instructions are processed once, then cached).
+- By default the agent acts **without approval prompts**. It is told to confirm irreversible actions in chat, but nothing technically blocks them. Untick "Agent acts without asking permission" if you want prompts.
+
+## Requirements
+
+Windows 10/11 x64, PowerShell 5.1+, winget (App Installer), ~25-40 GB free disk. NVIDIA GPU recommended.
+
+## License
+
+MIT. Models, OpenWork, Claude Code, llama.cpp and other components keep their own licenses.
