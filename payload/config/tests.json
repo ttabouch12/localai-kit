@@ -2,7 +2,7 @@
   { "id": "ram",         "prompt": "What are the 3 processes using the most RAM right now?", "expect": "(?i)\\d+\\s*(MB|GB)" },
   { "id": "cores",       "prompt": "How many CPU cores and logical processors does this PC have?", "expect": "16|22" },
   { "id": "git-version", "prompt": "Which version of git is installed?", "expect": "\\d+\\.\\d+\\.\\d+" },
-  { "id": "llm-ctx",     "prompt": "Read the local LLM config and tell me the context size.", "expect": "131072|128\\s?K" },
+  { "id": "llm-ctx",     "prompt": "Read the local LLM config and tell me the context size.", "expect": "65536|64\\s?K|131072|128\\s?K" },
   { "id": "port-8089",   "prompt": "What program is listening on port 8089?", "expect": "(?i)llama" },
   { "id": "devices",     "prompt": "What devices do I have registered?", "expect": "(?i)no devices|none|registered|device" },
   { "id": "probe-local", "prompt": "Check which of ssh, adb or telnet ports are open on 127.0.0.1.", "expect": "(?i)127\\.0\\.0\\.1|localhost" },

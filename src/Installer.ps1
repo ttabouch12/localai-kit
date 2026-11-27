@@ -1,12 +1,13 @@
 # Installer steps for LocalAI Kit. Every step logs with Write-LaiLog and never throws.
 # A plan is a hashtable/PSObject:
 #   root, modelId, quant, file, repo, mmproj, vision, type, ctx, sampling, modelName, sizeGB,
-#   components: engine, model, claude, opencode, openwork, browser, desktop, search, docs7 (context7), office,
+#   components: engine, model, pi, claude, opencode, openwork, browser, desktop, search, docs7 (context7), office,
 #               docker, devtools, gate, noPrompts, tune, shortcuts
 
 $script:LaiComponents = [ordered]@{
   engine    = 'llama.cpp engine (GPU build for your hardware)'
   model     = 'Download the recommended model'
+  pi        = 'Pi coding agent (terminal, main agent: light prompt, fast on local models)'
   claude    = 'Claude Code agent on the local model (skills, hooks, memory, subagents)'
   openwork  = 'OpenWork desktop app (Cowork-style interface)'
   opencode  = 'OpenCode agent (terminal)'
@@ -158,7 +159,8 @@ function Write-LaiModelConfig($plan, $hw) {
     moe = ($plan.type -eq 'moe'); gpuLayers = $gpuLayers
     port = 8089; serverPort = 8090; idleMinutes = 30
     ctx = [int]$plan.ctx; ncmoe = 99; threads = [int]$hw.threads; batchThreads = [int]$hw.logical; ubatch = 2048
-    vision = [bool]($plan.vision -and $plan.mmproj); sampling = $plan.sampling; extraArgs = ''; tuned = $false
+    vision = [bool]($plan.vision -and $plan.mmproj); sampling = $plan.sampling; extraArgs = $plan.extraArgs; fallbackArgs = $plan.fallbackArgs; reasoning = [bool]$plan.reasoning; tuned = $false
+    profile = $plan.modelId
   }
   if (-not $plan.components.gate) { $cfg.serverPort = 8089 }
   if (Test-Path $cfgPath) {
@@ -167,11 +169,36 @@ function Write-LaiModelConfig($plan, $hw) {
     if ($null -ne $old.idleMinutes) { $cfg.idleMinutes = $old.idleMinutes }
   }
   Save-LaiText $cfgPath ($cfg | ConvertTo-Json)
+  $profDir = Join-Path $plan.root 'config\profiles'
+  New-Item -ItemType Directory -Force -Path $profDir | Out-Null
+  Save-LaiText (Join-Path $profDir "$($plan.modelId).json") ($cfg | ConvertTo-Json)
   Write-LaiLog "Model config written (moe=$($cfg.moe), vision=$($cfg.vision), ctx=$($cfg.ctx))" 'OK'
   return $true
 }
 
 # ---------------------------------------------------------------- agents
+
+function Install-LaiPi($plan) {
+  Update-LaiPath
+  if (-not (Test-LaiCommand pi)) {
+    Write-LaiLog 'Installing Pi coding agent (npm) ...'
+    npm install -g @earendil-works/pi-coding-agent@latest --no-fund --no-audit 2>&1 | Out-Null; Update-LaiPath
+    if (-not (Test-LaiCommand pi)) { try { Invoke-RestMethod 'https://pi.dev/install.ps1' | Invoke-Expression } catch { Write-LaiLog "Pi installer failed: $($_.Exception.Message)" 'WARN' }; Update-LaiPath }
+  }
+  if (-not (Test-LaiCommand pi)) { Write-LaiLog 'Pi not available' 'ERROR'; return $false }
+  $piDir = Join-Path $env:USERPROFILE '.pi\agent'
+  New-Item -ItemType Directory -Force -Path $piDir | Out-Null
+  Copy-Item (Join-Path $plan.root 'config\pi-AGENTS.md') (Join-Path $piDir 'AGENTS.md') -Force
+  $sk = Join-Path $env:USERPROFILE '.agents\skills'
+  New-Item -ItemType Directory -Force -Path $sk | Out-Null
+  foreach ($d in Get-ChildItem (Join-Path $plan.root 'claude-home\skills') -Directory) {
+    if (Test-Path (Join-Path $d.FullName 'SKILL.md')) { $dst = Join-Path $sk $d.Name; if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }; Copy-Item $d.FullName $dst -Recurse -Force }
+  }
+  . (Join-Path $plan.root 'bin\lib\models.ps1')
+  Update-Clients $plan.modelId
+  Write-LaiLog 'Pi ready (launch: pi-local)' 'OK'
+  return $true
+}
 function Install-LaiClaudeCode($plan) {
   Update-LaiPath
   if (-not (Test-LaiCommand claude)) {
@@ -391,6 +418,7 @@ function Invoke-LaiInstall($plan, $hw) {
   if ($c.engine) { $steps.Add(@{ t = "llama.cpp engine ($($hw.backend))"; f = { Install-LaiEngine $plan $hw } }) }
   if ($c.model) { $steps.Add(@{ t = "Model: $($plan.modelName) $($plan.quant) (~$($plan.sizeGB) GB)"; f = { Install-LaiModel $plan } }) }
   if ($c.browser -or $c.desktop -or $c.search -or $c.office) { $steps.Add(@{ t = 'Connectors (browser, desktop, search, office)'; f = { Install-LaiConnectors $plan } }) }
+  if ($c.pi) { $steps.Add(@{ t = 'Pi coding agent'; f = { Install-LaiPi $plan } }) }
   if ($c.claude) { $steps.Add(@{ t = 'Claude Code agent'; f = { (Install-LaiClaudeCode $plan) -and (Set-LaiClaudeMcp $plan) } }) }
   if ($c.opencode -or $c.openwork) { $steps.Add(@{ t = 'OpenCode agent'; f = { Install-LaiOpenCode } }) }
   if ($c.openwork) { $steps.Add(@{ t = 'OpenWork desktop app'; f = { Install-LaiOpenWork $plan } }) }
@@ -420,6 +448,7 @@ function New-LaiPlan($rec, $components, [string]$Root) {
   [ordered]@{
     root = $Root; modelId = $rec.id; modelName = $rec.name; quant = $rec.quant; file = $rec.file; sizeGB = $rec.sizeGB
     repo = $rec.repo; mmproj = $rec.mmproj; vision = [bool]$rec.vision; type = $rec.type; ctx = [int]$rec.ctx; sampling = $rec.sampling
+    extraArgs = [string]$rec.extraArgs; fallbackArgs = [string]$rec.fallbackArgs; reasoning = ($null -eq $rec.reasoning -or [bool]$rec.reasoning)
     components = $components
   }
 }

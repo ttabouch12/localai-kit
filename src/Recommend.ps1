@@ -40,7 +40,7 @@ function Get-LaiRecommendations($hw, [string]$Use = 'agent', [string]$Priority =
       id = $m.id; name = $m.name; quant = $best.quant.q; file = $best.quant.file; sizeGB = $best.quant.sizeGB
       repo = $m.repo; mmproj = $m.mmproj; vision = [bool]$m.vision; type = $m.type; mode = $best.mode
       estTps = $best.tps; quality = $m.quality; score = [math]::Round($score, 1); why = $why
-      ctx = $m.ctx; sampling = $m.sampling
+      ctx = $m.ctx; sampling = $m.sampling; extraArgs = $m.extraArgs; fallbackArgs = $m.fallbackArgs; reasoning = $m.reasoning
     }
   }
   return @($out | Sort-Object @{ Expression = 'score'; Descending = $true }, @{ Expression = 'quality'; Descending = $true })

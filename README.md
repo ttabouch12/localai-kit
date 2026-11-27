@@ -36,6 +36,7 @@ Run it in PowerShell. It downloads the kit, asks for admin rights, and opens the
 | Component | What you get |
 |---|---|
 | OpenWork | Open-source Cowork-style desktop app, wired to your local model |
+| Pi (main agent) | `pi-local`: the Pi coding agent on your local model. Small system prompt, so it stays fast and on-task with local models |
 | Claude Code (local) | `claude-local`: Anthropic's agent harness pointed at your local model: skills, hooks, memory, subagents, auto-compact. No account needed |
 | OpenCode | `opencode-local`: open-source terminal agent |
 | Browser control | Playwright driving Chrome with an agent-only profile (sign in once with `chrome-agent`) |
@@ -58,6 +59,7 @@ Run it in PowerShell. It downloads the kit, asks for admin rights, and opens the
 | Qwen3.6 35B-A3B | MoE, 3B active | 6-16 GB GPU + 32 GB RAM (expert offload keeps it fast) |
 | gpt-oss 20B | MoE | 16 GB GPU, or 8 GB GPU + 16 GB RAM |
 | Gemma 4 12B | dense | 10-12 GB GPU |
+| Ornith 1.5 9B | dense | Agent-tuned 9B; runs fully on an 8 GB GPU |
 | Qwen3.5 9B | dense | 8 GB GPU / 16 GB RAM laptops |
 | Qwen3.5 4B | dense | No GPU, 8-16 GB RAM |
 
@@ -68,7 +70,10 @@ Edit `models.json` to add your own.
 | Command | |
 |---|---|
 | `LocalAI Cowork` (desktop shortcut) | Open the desktop app |
-| `claude-local` / `opencode-local` | Terminal agents |
+| `pi-local` | Main terminal agent (Pi) |
+| `claude-local` / `opencode-local` | Other terminal agents |
+| `llm-use [profile]` | List or switch model profiles |
+| `bench-models` | Run the 20-task agent test on every installed model and keep the winner as default |
 | `llm-status`, `llm-start`, `llm-stop`, `tune-llm` | Model control |
 | `dev help`, `mem list`, `lai-schedule list` | Devices, memory, schedules |
 | `agent-test` | Run 20 real requests and score the agent |

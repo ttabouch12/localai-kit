@@ -1,9 +1,12 @@
 <#
-  Start llama-server with the tuned settings in config\llm.json.
+  Start llama-server with the active profile in config\llm.json (switch profiles with llm-use).
   -Background      run hidden, wait until the model is loaded
   -IfNotRunning    do nothing when the server already answers
-  -Vision          load the vision projector (uses ~0.9 GB more VRAM)
+  -Vision          load the vision projector (CPU side, keeps VRAM free)
   -NCpuMoe/-Threads/-Ctx/-UBatch override config (used by tune-llm)
+  Profile keys used: model, mmproj, alias, ctx, moe (true = MoE expert offload with ncmoe),
+  gpuLayers, threads, batchThreads, ubatch, sampling[], extraArgs[], fallbackArgs[].
+  If llama-server rejects an extraArgs flag, it retries once with fallbackArgs.
 #>
 param(
   [switch]$Background,
@@ -29,7 +32,6 @@ function Test-Up {
 if ($IfNotRunning -and (Test-Up)) { if (-not $Quiet) { Write-Host "llm already running on port $port" }; exit 0 }
 if (Get-Process llama-server -ErrorAction SilentlyContinue) {
   if ($IfNotRunning) {
-    # still loading: wait for it
     $sw = [Diagnostics.Stopwatch]::StartNew()
     while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) { if (Test-Up) { exit 0 }; Start-Sleep 2 }
     Write-Host 'llama-server is running but not healthy. Run llm-stop, then retry.'; exit 1
@@ -37,35 +39,36 @@ if (Get-Process llama-server -ErrorAction SilentlyContinue) {
   Get-Process llama-server | Stop-Process -Force; Start-Sleep 2
 }
 
+$isMoe = $true; if ($null -ne $cfg.moe) { $isMoe = [bool]$cfg.moe }
 if ($NCpuMoe -lt 0) { $NCpuMoe = [int]$cfg.ncmoe }
 if ($Threads -lt 0) { $Threads = [int]$cfg.threads }
 if ($Ctx -lt 0) { $Ctx = [int]$cfg.ctx }
 if ($UBatch -lt 0) { $UBatch = [int]$cfg.ubatch }
+$gpuLayers = '99'; if ($cfg.gpuLayers) { $gpuLayers = "$($cfg.gpuLayers)" }
+$bt = $Threads; if ($cfg.batchThreads) { $bt = [int]$cfg.batchThreads }
 
 function Q([string]$s) { if ($s -match '\s') { '"' + $s + '"' } else { $s } }
-$gpuLayers = '99'; if ($null -ne $cfg.gpuLayers) { $gpuLayers = "$($cfg.gpuLayers)" }
-$a = @('-m', (Q $cfg.model), '--alias', $cfg.alias, '--host', '127.0.0.1', '--port', "$port")
-if ($cfg.moe -ne $false -and $gpuLayers -ne '0') {
-  # MoE: all layers on GPU, expert weights of the first N layers kept in RAM (tuned by tune-llm)
-  $a += @('--gpu-layers', $gpuLayers, '--n-cpu-moe', "$NCpuMoe")
-} elseif ($gpuLayers -eq '0') {
-  $a += @('--gpu-layers', '0')
-} else {
-  # Dense: let llama.cpp fit as many layers as the GPU holds
-  $a += @('--fit', 'on')
-}
-$a += @(
+# sampling / extraArgs / fallbackArgs may be an array or one space-separated string
+function ArgList($v) { if (-not $v) { return @() }; if ($v -is [string]) { return @($v -split '\s+' | Where-Object { $_ }) }; return @($v | ForEach-Object { "$_" }) }
+$base = @(
+  '-m', (Q $cfg.model), '--alias', $cfg.alias,
+  '--host', '127.0.0.1', '--port', "$port",
+  '--gpu-layers', $gpuLayers
+)
+if ($isMoe) { $base += @('--n-cpu-moe', "$NCpuMoe") }
+$base += @(
   '-c', "$Ctx", '-np', '1',
   '--flash-attn', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0',
-  '-t', "$Threads", '-tb', "$($cfg.batchThreads)",
+  '-t', "$Threads", '-tb', "$bt",
   '-b', "$UBatch", '-ub', "$UBatch",
   '--load-mode', 'none'
 )
-$samp = @('--temp', '0.6', '--top-p', '0.95', '--top-k', '20', '--min-p', '0')
-if ($cfg.sampling) { $samp = @("$($cfg.sampling)" -split '\s+' | Where-Object { $_ }) }
-$a += $samp
-if ($cfg.extraArgs) { $a += @("$($cfg.extraArgs)" -split '\s+' | Where-Object { $_ }) }
-if (($Vision -or $cfg.vision) -and (Test-Path $cfg.mmproj)) { $a += @('--mmproj', (Q $cfg.mmproj)) }
+if ($cfg.sampling) { $base += ArgList $cfg.sampling }
+else { $base += @('--temp', '0.7', '--top-p', '0.8', '--top-k', '20', '--min-p', '0.05', '--presence-penalty', '0.5', '--repeat-penalty', '1.05') }
+if (($Vision -or $cfg.vision) -and $cfg.mmproj -and (Test-Path $cfg.mmproj)) { $base += @('--mmproj', (Q $cfg.mmproj), '--no-mmproj-offload') }
+
+$extra = @(ArgList $cfg.extraArgs)
+$fallback = @(ArgList $cfg.fallbackArgs)
 
 $logDir = Join-Path $Root 'logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
@@ -73,22 +76,41 @@ $out = Join-Path $logDir 'llama-server.out.log'
 $err = Join-Path $logDir 'llama-server.log'
 
 if (-not $Background) {
+  $a = $base + $extra
   Write-Host "llama-server $($a -join ' ')"
   & $cfg.server @a
   exit $LASTEXITCODE
 }
 
-$p = Start-Process -FilePath $cfg.server -ArgumentList $a -WindowStyle Hidden -PassThru `
-  -RedirectStandardOutput $out -RedirectStandardError $err
-if (-not $Quiet) { Write-Host "Loading $($cfg.alias) (moe=$($cfg.moe) ncmoe=$NCpuMoe threads=$Threads ctx=$Ctx) ..." }
-$sw = [Diagnostics.Stopwatch]::StartNew()
-while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
-  if ($p.HasExited) {
-    if (-not $Quiet) { Write-Host "llama-server exited (code $($p.ExitCode)). Last log lines:"; Get-Content $err -Tail 15 }
-    exit 2
+function Start-Server([string[]]$a) {
+  $p = Start-Process -FilePath $cfg.server -ArgumentList $a -WindowStyle Hidden -PassThru `
+    -RedirectStandardOutput $out -RedirectStandardError $err
+  $null = $p.Handle
+  return $p
+}
+
+$attempts = @(, ($base + $extra))
+if ($extra.Count -gt 0) { $attempts += , ($base + $fallback) }
+$n = 0
+foreach ($a in $attempts) {
+  $n++
+  $p = Start-Server $a
+  if (-not $Quiet) { Write-Host "Loading $($cfg.alias) (ctx=$Ctx threads=$Threads$(if($isMoe){" ncmoe=$NCpuMoe"})) ..." }
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
+    if ($p.HasExited) {
+      $log = ''; try { $log = Get-Content $err -Raw } catch {}
+      if ($n -lt $attempts.Count -and $log -match '(?i)invalid argument|unknown argument|error while handling argument|unrecognized') {
+        if (-not $Quiet) { Write-Host "Flag not supported by this llama.cpp build, retrying with fallback flags ..." }
+        break
+      }
+      if (-not $Quiet) { Write-Host "llama-server exited (code $($p.ExitCode)). Last log lines:"; Get-Content $err -Tail 15 }
+      exit 2
+    }
+    if (Test-Up) { if (-not $Quiet) { Write-Host "Ready on http://127.0.0.1:$port ($([int]$sw.Elapsed.TotalSeconds)s)" }; exit 0 }
+    Start-Sleep 2
   }
-  if (Test-Up) { if (-not $Quiet) { Write-Host "Ready on http://127.0.0.1:$port ($([int]$sw.Elapsed.TotalSeconds)s)" }; exit 0 }
-  Start-Sleep 2
+  if (-not $p.HasExited) { break }
 }
 if (-not $Quiet) { Write-Host 'Timed out waiting for the model to load. See logs\llama-server.log' }
 exit 3
