@@ -1,5 +1,7 @@
 # LocalAI Kit
 
+[![Support me on Ko-fi](https://img.shields.io/badge/Support%20me-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white&style=for-the-badge)](https://ko-fi.com/ttabouch12)
+
 **Your own AI agent, running 100% on your Windows PC.** One command scans your hardware, picks the best local LLM for it, tunes it for speed, and installs a full agent setup: a Cowork-style desktop app, terminal agents, browser and desktop control, web search, Office/PDF skills, device tools (adb / ssh / telnet), memory, scheduled tasks and a Telegram phone bridge.
 
 ```powershell
@@ -87,3 +89,10 @@ Windows 10/11 x64, PowerShell 5.1+, winget (App Installer), ~25-40 GB free disk.
 ## License
 
 MIT. Models, OpenWork, Claude Code, llama.cpp and other components keep their own licenses.
+
+## ☕ Support
+
+This project is free and always will be. If it saved you time, or gave an old device a second life,
+you can buy me a coffee. It's completely optional: stars, bug reports and pull requests help just as much.
+
+<a href="https://ko-fi.com/ttabouch12"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi" height="36"></a>
