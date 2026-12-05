@@ -92,6 +92,7 @@ function run(cmd, args, { cwd, timeoutS = 300, env, guard } = {}) {
   return new Promise(resolve => {
     const t0 = Date.now()
     let out = '', done = false
+    if (cwd) { try { fs.mkdirSync(cwd, { recursive: true }) } catch {} }
     const p = spawn(cmd, args, { cwd, env: env || process.env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     let guardHit = false
     p.stdout.on('data', d => {
@@ -188,7 +189,9 @@ const TOOLS = [
       type: 'object',
       properties: {
         task: { type: 'string', description: 'Numbered steps with exact paths and commands, plus the done criteria.' },
-        deliverable: { type: 'array', items: { type: 'string' }, description: 'Absolute path(s) of the file(s) the task must create or change. Checked after the run.' },
+        deliverable: { type: 'array', items: { type: 'string' }, description: 'Absolute path(s) of the file(s) the task must create or change. Checked after the run (exists, updated, >= min_bytes).' },
+        min_bytes: { type: 'integer', description: 'Smallest acceptable size per deliverable (default 200). A stub below this reports TOO SMALL.' },
+        check: { type: 'string', description: 'PowerShell command run in cwd AFTER the agent finishes, e.g. ".\\gradlew.bat assembleDebug -q", "node --check probe.js; node probe.js https://x", "npm test". Exit code 0 = CHECK PASS. Strongly recommended: it is the real verdict.' },
         cwd: { type: 'string', description: 'Working folder (default C:\\LocalAI\\workspace).' },
         model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, best, ~39 tok/s, text only), deep/vision = Qwen3.6 35B (images, 128K ctx), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
         timeout_s: { type: 'integer', description: 'Default 480, max 1200. Short is better: split big jobs.' }
@@ -292,13 +295,16 @@ async function callTool(name, a) {
     let task = a.task
     if (dl.length) task += `\n\nREQUIRED OUTPUT: create/update exactly: ${dl.join(', ')}. Write it early and update it as you go; an unfinished file is better than none.`
     task += '\nRules: act with tools right away, keep thinking short, do not repeat a failing command, stop after the done criteria are met.'
+    task += '\nShell: your bash tool is Git Bash on Windows. Run Windows tools directly (adb, node, npm, git, gradlew.bat, curl). Wrap anything that can hang: `timeout 30 <cmd>`. Never write `cmd /c` (Git Bash mangles /c); if cmd is really needed use `cmd //c`. Use forward slashes in paths. Always `adb -s <serial>`.'
+    task += '\nSafety: never uninstall apps, wipe data, factory-reset, force-push or delete files outside the task folder unless the task explicitly says so; use `adb install -r` to update. Do not try to decode obfuscated or encrypted data unless asked.'
+    task += '\nIf a step fails twice, write the exact error into the output file under "Not determined" and continue with the next step.'
     args.push(task)
     const r = await run(process.execPath, args, { cwd, timeoutS: Math.min(a.timeout_s || 480, 1200), env: shellEnv(), guard: loopGuard() })
-    let final = '', tools = {}, inTok = 0, outTok = 0, err = ''; const written = new Set()
+    let final = '', tools = {}, inTok = 0, outTok = 0, err = ''; const written = new Set(); const lastCalls = []
     for (const line of r.out.split(/\r?\n/)) {
       if (!line.startsWith('{')) continue
       let e; try { e = JSON.parse(line) } catch { continue }
-      if (e.type === 'tool_execution_start') { tools[e.toolName] = (tools[e.toolName] || 0) + 1; const fp = e.args && (e.args.path || e.args.file_path); if (fp && /^(write|edit)/i.test(e.toolName)) written.add(String(fp)) }
+      if (e.type === 'tool_execution_start') { lastCalls.push(`${e.toolName} ${JSON.stringify(e.args || {}).slice(0, 140)}`); if (lastCalls.length > 4) lastCalls.shift(); tools[e.toolName] = (tools[e.toolName] || 0) + 1; const fp = e.args && (e.args.path || e.args.file_path); if (fp && /^(write|edit)/i.test(e.toolName)) written.add(String(fp)) }
       if (e.type === 'message_end' && e.message?.role === 'assistant') {
         const t = (e.message.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim()
         if (t) final = t
@@ -312,10 +318,18 @@ async function callTool(name, a) {
     if (loopNote) final = `${final ? final + '\n\n' : ''}[agent stopped early] ${loopNote}. Do not trust a partial result; retry with a more specific task or do it directly.`
     const used = Object.entries(tools).map(([k, v]) => `${k} x${v}`).join(', ') || 'none'
     if (!final) final = err ? `Agent error: ${err}` : `No final answer. Last output:\n${clip(r.out.replace(/^\{.*$/gm, ''), 2000)}`
-    const dlState = dl.map(f => { try { const st = fs.statSync(path.isAbsolute(f) ? f : path.join(cwd, f)); return st.mtimeMs >= t0 - 2000 ? `OK ${f} (${st.size} B, updated)` : `STALE ${f} (exists but not changed by this run)` } catch { return `MISSING ${f}` } })
+    const minB = a.min_bytes || 200
+    const dlState = dl.map(f => { try { const st = fs.statSync(path.isAbsolute(f) ? f : path.join(cwd, f)); if (st.mtimeMs < t0 - 2000) return `STALE ${f} (exists but not changed by this run)`; return st.size < minB ? `TOO SMALL ${f} (${st.size} B < ${minB} B, likely a stub)` : `OK ${f} (${st.size} B, updated)` } catch { return `MISSING ${f}` } })
+    let checkRes = ''
+    if (a.check) {
+      const pre = '[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference="SilentlyContinue"; '
+      const cr = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', pre + a.check], { cwd, timeoutS: 300, env: shellEnv() })
+      checkRes = `\nCHECK ${cr.code === 0 ? 'PASS' : 'FAIL'} (exit ${cr.code}, ${cr.secs}s): ${a.check}\n${clip(cr.out.trim(), 1500)}`
+    }
+    const tail = (r.code !== 0 || loopNote) && lastCalls.length ? `\nlast tool calls: ${lastCalls.join(' | ')}` : ''
     const verdict = dl.length ? `\nDELIVERABLE: ${dlState.join('; ')}` : '\nDELIVERABLE: none declared (verify yourself)'
     const files = written.size ? `\nfiles written: ${[...written].slice(0, 15).join(', ')}` : '\nfiles written: none'
-    return `${clip(final, 5000)}\n${verdict}${files}\n[local agent ${agentModel === 'auto' ? c.alias : agentModel}: ${r.secs}s, exit ${r.code}, tools: ${used}, ~${inTok} in / ${outTok} out tokens. Verify before trusting.]`
+    return `${clip(final, 5000)}\n${verdict}${checkRes}${files}${tail}\n[local agent ${agentModel === 'auto' ? c.alias : agentModel}: ${r.secs}s, exit ${r.code}, tools: ${used}, ~${inTok} in / ${outTok} out tokens. Verify before trusting.]`
   }
   if (name === 'local_status') {
     const c = cfg()
