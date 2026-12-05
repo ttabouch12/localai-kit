@@ -21,7 +21,7 @@ Benchmark (2026-12-05): Nemotron and Qwen3.6 both scored 20/21 (reasoning 4/4, t
 ## What works and what doesn't (field report, Android TV project)
 
 - Works: `local_shell` (adb, Gradle, Python, node: fast, reliable) and `local_ask` on big files with a narrow question. The PC also has what your sandbox lacks: LAN, adb to real devices, the Android SDK, and screenshots.
-- Fails: `local_agent` on open-ended research, tool-chain setup (Gradle, SDKs) or exploratory debugging. Earlier runs burned 13-50 min each and produced nothing. Do those yourself.
+- `local_agent` with open-ended goals failed (13-50 min each, nothing produced). The same research and Gradle tasks rewritten as numbered steps with one output file passed in 4-5 min. Exploratory debugging and new protocol code still fail: do those yourself.
 
 ## Rules
 
