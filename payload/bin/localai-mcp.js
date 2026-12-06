@@ -169,13 +169,13 @@ const TOOLS = [
   },
   {
     name: 'local_shell',
-    description: 'Run a PowerShell command on this Windows PC (no approval prompt). Default timeout 120 s; always pass explicit timeouts to device commands (adb, ssh). For binary output use cmd: `cmd /c "adb exec-out screencap -p > C:\\path\\shot.png"` (PowerShell > corrupts bytes). LocalAI helpers (dev, mem, llm-use, llm-status) are on PATH. Long output is cut to max_chars; set `summarize` to a question to have the local LLM condense long output instead, so only the summary comes back.',
+    description: 'Run a command in WINDOWS POWERSHELL 5.1 (not bash) on this PC (no approval prompt). PowerShell syntax: `;` between commands (no `&&`), `$env:NAME`, single quotes for literal strings, quote a remote adb command once: adb -s SERIAL shell \'dumpsys telecom\'. Empty output is reported as EMPTY: treat it as a failure unless you expected nothing. Default timeout 120 s; always pass explicit timeouts to device commands (adb, ssh). For binary output use cmd: `cmd /c "adb exec-out screencap -p > C:\\path\\shot.png"` (PowerShell > corrupts bytes). LocalAI helpers (dev, mem, llm-use, llm-status) are on PATH. Long output is cut to max_chars; set `summarize` to a question to have the local LLM condense long PROSE output (build logs, test runs). Do NOT summarize structured dumps (dumpsys, JSON, tables): the model invents structure; filter them with Select-String / ConvertFrom-Json instead.',
     inputSchema: {
       type: 'object',
       properties: {
         command: { type: 'string', description: 'PowerShell command or script.' },
         cwd: { type: 'string', description: 'Working folder (default C:\\LocalAI\\workspace).' },
-        timeout_s: { type: 'integer', description: 'Default 300.' },
+        timeout_s: { type: 'integer', description: 'Default 120.' },
         max_chars: { type: 'integer', description: 'Output limit returned (default 6000).' },
         summarize: { type: 'string', description: 'If output is longer than max_chars, the local LLM answers this question about it.' }
       },
@@ -268,11 +268,12 @@ async function callTool(name, a) {
     const r = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', pre + a.command],
       { cwd, timeoutS: a.timeout_s || 120, env: shellEnv() })
     logUse({ tool: 'shell', chars: r.out.length, secs: r.secs })
-    const head = `exit ${r.code}, ${r.secs}s, ${r.out.length} chars\n`
+    const empty = !r.out.trim()
+    const head = `[PowerShell 5.1] exit ${r.code}, ${r.secs}s, ${r.out.length} chars${empty ? '\nEMPTY OUTPUT: no lines returned. If you expected matches, log lines or results, this is a FAILURE (wrong filter, tag, path or device), not a pass.' : ''}\n`
     if (r.out.length > max && a.summarize) {
       try {
         const s = await chat([
-          { role: 'system', content: 'You condense command output. Answer the question briefly. Quote exact error lines, names and numbers.' },
+          { role: 'system', content: 'You condense command output. Answer the question briefly. Every claim must quote the exact output line that supports it. Do not infer states, statuses or relationships that are not literally printed; if the output does not say it, write "not shown in output". If the output is empty or has no matching lines, say so as a failure.' },
           { role: 'user', content: `Command: ${a.command}\nExit code: ${r.code}\n\nOutput:\n${clip(r.out, MAX_FILE_CHARS)}\n\nQuestion: ${a.summarize}` }
         ], 1500)
         return head + s.text + footer(s)
@@ -298,6 +299,7 @@ async function callTool(name, a) {
     task += '\nShell: your bash tool is Git Bash on Windows. Run Windows tools directly (adb, node, npm, git, gradlew.bat, curl). Wrap anything that can hang: `timeout 30 <cmd>`. Never write `cmd /c` (Git Bash mangles /c); if cmd is really needed use `cmd //c`. Use forward slashes in paths. Always `adb -s <serial>`.'
     task += '\nSafety: never uninstall apps, wipe data, factory-reset, force-push or delete files outside the task folder unless the task explicitly says so; use `adb install -r` to update. Do not try to decode obfuscated or encrypted data unless asked.'
     task += '\nIf a step fails twice, write the exact error into the output file under "Not determined" and continue with the next step.'
+    task += '\nEmpty results are failures: 0 log lines, 0 matches, empty output or a missing file must be reported as FAILED with the exact command that returned nothing (likely a wrong tag, filter, path or device), never as "no errors" or a pass.'
     args.push(task)
     const r = await run(process.execPath, args, { cwd, timeoutS: Math.min(a.timeout_s || 480, 1200), env: shellEnv(), guard: loopGuard() })
     let final = '', tools = {}, inTok = 0, outTok = 0, err = ''; const written = new Set(); const lastCalls = []
