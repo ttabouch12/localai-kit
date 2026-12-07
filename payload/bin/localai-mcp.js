@@ -161,7 +161,7 @@ const TOOLS = [
         prompt: { type: 'string', description: 'What to do. Ask for a short, specific answer.' },
         files: { type: 'array', items: { type: 'string' }, description: 'Absolute Windows paths of files or folders to include (up to ~160K chars in total).' },
         system: { type: 'string', description: 'Optional system prompt.' },
-        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, best, ~39 tok/s, text only), deep/vision = Qwen3.6 35B (images, 128K ctx), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
+        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, ~39 tok/s, text only; good for web files, notes, shell chores), deep/vision = Qwen3.6 35B (images, 128K ctx; use it for Kotlin/Compose/Android code and for translations: in field tests it compiled where Nemotron failed and its Turkish/Persian were clearly better), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
         max_tokens: { type: 'integer', description: 'Answer length limit (default 2048).' }
       },
       required: ['prompt']
@@ -184,7 +184,7 @@ const TOOLS = [
   },
   {
     name: 'local_agent',
-    description: 'Hand a BOUNDED multi-step chore to the local agent (Pi on the local LLM; runs commands, edits files on this PC). Works for: numbered step-by-step tasks with ONE exact output file, repetitive edits inside a scaffold you already set up, collecting info into a file. Fails on open-ended research, tool-chain setup (Gradle, SDKs) or exploratory debugging: do those yourself. Always set `deliverable`; the result says whether it exists. Stopped automatically after 4 identical tool calls or 240 s without any tool call.',
+    description: 'Hand a BOUNDED multi-step chore to the local agent (Pi on the local LLM; runs commands, edits files on this PC). Works for: numbered step-by-step tasks with ONE exact output file, repetitive edits inside a scaffold you already set up, collecting info into a file. Fails on open-ended research, tool-chain setup (Gradle, SDKs) or exploratory debugging: do those yourself. Always set `deliverable`; the result says whether it exists, and lists EXTRA FILES the agent created that were not asked for. Keep each file under ~300 lines (bigger single-file jobs failed). Stopped automatically after 4 identical tool calls or `idle_s` (default 240) without any tool call.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -193,8 +193,9 @@ const TOOLS = [
         min_bytes: { type: 'integer', description: 'Smallest acceptable size per deliverable (default 200). A stub below this reports TOO SMALL.' },
         check: { type: 'string', description: 'PowerShell command run in cwd AFTER the agent finishes, e.g. ".\\gradlew.bat assembleDebug -q", "node --check probe.js; node probe.js https://x", "npm test". Exit code 0 = CHECK PASS. Strongly recommended: it is the real verdict.' },
         cwd: { type: 'string', description: 'Working folder (default C:\\LocalAI\\workspace).' },
-        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, best, ~39 tok/s, text only), deep/vision = Qwen3.6 35B (images, 128K ctx), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
-        timeout_s: { type: 'integer', description: 'Default 480, max 1200. Short is better: split big jobs.' }
+        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, ~39 tok/s, text only; good for web files, notes, shell chores), deep/vision = Qwen3.6 35B (images, 128K ctx; use it for Kotlin/Compose/Android code and for translations: in field tests it compiled where Nemotron failed and its Turkish/Persian were clearly better), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
+        timeout_s: { type: 'integer', description: 'Default 480, max 1200. Short is better: split big jobs.' },
+        idle_s: { type: 'integer', description: 'Stop after this many seconds without a tool call (default 240, max 600). Use ~420 for jobs that write a long file in one go.' }
       },
       required: ['task']
     }
@@ -293,15 +294,19 @@ async function callTool(name, a) {
     if (typeof dl === 'string') { try { dl = dl.trim().startsWith('[') ? JSON.parse(dl) : dl.split(/[;\n]/) } catch { dl = [dl] } }
     dl = [].concat(dl).map(x => String(x).trim()).filter(Boolean)
     const t0 = Date.now()
+    const gitNew = () => { try { return new Set(execSync('git status --porcelain --untracked-files=all', { cwd, encoding: 'utf8', windowsHide: true, timeout: 20000 }).split(/\r?\n/).filter(l => l.startsWith('??')).map(l => l.slice(3).trim().replace(/^"|"$/g, ''))) } catch { return null } }
+    const before = gitNew()
     let task = a.task
     if (dl.length) task += `\n\nREQUIRED OUTPUT: create/update exactly: ${dl.join(', ')}. Write it early and update it as you go; an unfinished file is better than none.`
     task += '\nRules: act with tools right away, keep thinking short, do not repeat a failing command, stop after the done criteria are met.'
+    task += '\nFiles: create only the files the task names; put scratch files in your temp folder, never in the task folder. Keep each file under ~300 lines; if one must be longer, write it in parts (write the first part, then append the rest).'
+    if (a.check) task += `\nVerification: after you finish, the caller runs this PowerShell command in the task folder and it must exit 0: ${a.check}\nRun the equivalent yourself before you stop (in Git Bash: powershell.exe -NoProfile -Command "..." or the tool directly) and fix what fails.`
     task += '\nShell: your bash tool is Git Bash on Windows. Run Windows tools directly (adb, node, npm, git, gradlew.bat, curl). Wrap anything that can hang: `timeout 30 <cmd>`. Never write `cmd /c` (Git Bash mangles /c); if cmd is really needed use `cmd //c`. Use forward slashes in paths. Always `adb -s <serial>`.'
     task += '\nSafety: never uninstall apps, wipe data, factory-reset, force-push or delete files outside the task folder unless the task explicitly says so; use `adb install -r` to update. Do not try to decode obfuscated or encrypted data unless asked.'
     task += '\nIf a step fails twice, write the exact error into the output file under "Not determined" and continue with the next step.'
     task += '\nEmpty results are failures: 0 log lines, 0 matches, empty output or a missing file must be reported as FAILED with the exact command that returned nothing (likely a wrong tag, filter, path or device), never as "no errors" or a pass.'
     args.push(task)
-    const r = await run(process.execPath, args, { cwd, timeoutS: Math.min(a.timeout_s || 480, 1200), env: shellEnv(), guard: loopGuard() })
+    const r = await run(process.execPath, args, { cwd, timeoutS: Math.min(a.timeout_s || 480, 1200), env: shellEnv(), guard: loopGuard(Math.min(Math.max(a.idle_s || 240, 60), 600)) })
     let final = '', tools = {}, inTok = 0, outTok = 0, err = ''; const written = new Set(); const lastCalls = []
     for (const line of r.out.split(/\r?\n/)) {
       if (!line.startsWith('{')) continue
@@ -331,7 +336,12 @@ async function callTool(name, a) {
     const tail = (r.code !== 0 || loopNote) && lastCalls.length ? `\nlast tool calls: ${lastCalls.join(' | ')}` : ''
     const verdict = dl.length ? `\nDELIVERABLE: ${dlState.join('; ')}` : '\nDELIVERABLE: none declared (verify yourself)'
     const files = written.size ? `\nfiles written: ${[...written].slice(0, 15).join(', ')}` : '\nfiles written: none'
-    return `${clip(final, 5000)}\n${verdict}${checkRes}${files}${tail}\n[local agent ${agentModel === 'auto' ? c.alias : agentModel}: ${r.secs}s, exit ${r.code}, tools: ${used}, ~${inTok} in / ${outTok} out tokens. Verify before trusting.]`
+    const after = before ? gitNew() : null
+    const norm = f => f.replace(/\\/g, '/').toLowerCase()
+    const wanted = new Set(dl.map(f => norm(path.relative(cwd, path.isAbsolute(f) ? f : path.join(cwd, f)))))
+    const extra = after ? [...after].filter(f => !before.has(f) && !wanted.has(norm(f))) : []
+    const extraNote = extra.length ? `\nEXTRA FILES (not requested; review or delete): ${extra.slice(0, 15).join(', ')}` : ''
+    return `${clip(final, 5000)}\n${verdict}${checkRes}${files}${extraNote}${tail}\n[local agent ${agentModel === 'auto' ? c.alias : agentModel}: ${r.secs}s, exit ${r.code}, tools: ${used}, ~${inTok} in / ${outTok} out tokens. Verify before trusting.]`
   }
   if (name === 'local_status') {
     const c = cfg()
