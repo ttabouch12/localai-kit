@@ -5,7 +5,7 @@ description: Use whenever the localai MCP tools (local_ask, local_shell, local_a
 
 # Local offload
 
-The user runs free local LLMs on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB RAM, Intel NPU) behind the `localai` MCP server (`C:\LocalAI\bin\localai-mcp.js`). Its tools run on the user's Windows PC. Goal: spend as few Claude tokens as possible without lowering quality. You are the project manager: plan, write precise jobs, review; the local model produces the bulk text.
+The user runs free local LLMs on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB RAM, Intel NPU) behind the `localai` MCP server (`C:\LocalAI\bin\localai-mcp.js`). Its tools run on the user's Windows PC. Goal: spend as few Claude tokens as possible without lowering quality. You are the project manager: plan, write precise jobs, review; the local model produces the bulk text. Never pull big content into your own context when a local tool can digest it.
 
 ## Models (`model` argument of local_agent / local_ask, or `llm-use <profile>` in local_shell)
 
@@ -35,7 +35,7 @@ NPU (Intel AI Boost): Qwen3-8B via OpenVINO, ~9.5 tok/s; only for background job
 2. Commands: `local_shell` (Windows PowerShell 5.1, default timeout 120 s).
    - Bound device commands (`timeout_s`, `ssh -o ConnectTimeout=5`). Run `adb devices` first; several phones are often attached.
    - Long PROSE output: `summarize` with an exact question. Never summarize structured dumps (dumpsys, JSON): filter with `Select-String` / `ConvertFrom-Json`.
-   - `EMPTY OUTPUT` is a failure unless you expected nothing.
+   - Short output expected: keep `max_chars` small (2000-4000). `EMPTY OUTPUT` is a failure unless you expected nothing.
    - Binary output through `cmd /c "adb exec-out screencap -p > C:\path\shot.png"`, never PowerShell `>`.
    - PowerShell traps seen in practice: variable names are case-insensitive (`$g` overwrites `$G`); `"$i: text"` is parsed as a drive, write `"${i}: text"`; `|` inside `adb shell '...'` strings often breaks, so for anything with pipes write the script to a file (here-string, `-replace "`r",""`), `adb push` it and run `adb shell sh /data/local/tmp/x.sh`; in `Start-Job` use `$using:var`; `gh --jq` with spaces fails, use `ConvertFrom-Json`.
    - Start servers and long jobs detached (`Start-Process ... -WindowStyle Hidden`), then poll.
@@ -47,6 +47,7 @@ NPU (Intel AI Boost): Qwen3-8B via OpenVINO, ~9.5 tok/s; only for background job
    - Pass `idle_s: 420` when it must write a long file in one go (default 240 s without a tool call stops it; streaming a file write counts as progress). Answers may be up to 32K tokens.
    - Shared files (strings.xml, configs): give the exact insertion point and the exact lines, or let it write them to a separate file and merge yourself; never let two writers edit the same file at once.
    - After each job read `EXTRA FILES` in the result (files it created that were not asked for: scratch files, NOTES.md, split-off modules) and delete or wire them in; then `git status` before committing.
+   - The result reports `DELIVERABLE: OK / STALE / TOO SMALL / MISSING`, `CHECK PASS/FAIL` with output, files written and, on failure, the last tool calls. The agent is stopped after 4 identical tool calls or `idle_s` without progress.
    - It fails once: split the job or switch model; it fails twice: do it yourself.
    - The agent cannot see secrets and must not commit; you review `git diff` and commit.
    - The bridge already adds to every task: Git Bash rules, `adb -s <serial>`, no uninstall/wipe/force-push unless asked (`adb install -r`), write the output early, move on after 2 failures, empty results count as FAILED, keep files small, scratch files out of the task folder. Don't repeat these. Test builds must use a different package name than the user's real app.
