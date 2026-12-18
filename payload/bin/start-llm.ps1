@@ -36,7 +36,7 @@ if (Get-Process llama-server -ErrorAction SilentlyContinue) {
     while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) { if (Test-Up) { exit 0 }; Start-Sleep 2 }
     Write-Host 'llama-server is running but not healthy. Run llm-stop, then retry.'; exit 1
   }
-  Get-Process llama-server | Stop-Process -Force; Start-Sleep 2
+  Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 }
 
 $isMoe = $true; if ($null -ne $cfg.moe) { $isMoe = [bool]$cfg.moe }
@@ -46,23 +46,27 @@ if ($Ctx -lt 0) { $Ctx = [int]$cfg.ctx }
 if ($UBatch -lt 0) { $UBatch = [int]$cfg.ubatch }
 $gpuLayers = '99'; if ($cfg.gpuLayers) { $gpuLayers = "$($cfg.gpuLayers)" }
 $bt = $Threads; if ($cfg.batchThreads) { $bt = [int]$cfg.batchThreads }
+$kv = 'q8_0'; if ($cfg.kv) { $kv = "$($cfg.kv)" }
+$loadMode = 'none'; if ($cfg.loadMode) { $loadMode = "$($cfg.loadMode)" }
 
 function Q([string]$s) { if ($s -match '\s') { '"' + $s + '"' } else { $s } }
 # sampling / extraArgs / fallbackArgs may be an array or one space-separated string
 function ArgList($v) { if (-not $v) { return @() }; if ($v -is [string]) { return @($v -split '\s+' | Where-Object { $_ }) }; return @($v | ForEach-Object { "$_" }) }
 $base = @(
   '-m', (Q $cfg.model), '--alias', $cfg.alias,
-  '--host', '127.0.0.1', '--port', "$port",
-  '--gpu-layers', $gpuLayers
-)
+  '--host', '127.0.0.1', '--port', "$port"
+  )
+if ($gpuLayers -ne 'auto') { $base += @('--gpu-layers', $gpuLayers) }
 if ($isMoe) { $base += @('--n-cpu-moe', "$NCpuMoe") }
 $base += @(
   '-c', "$Ctx", '-np', '1',
-  '--flash-attn', 'on', '--cache-type-k', 'q8_0', '--cache-type-v', 'q8_0',
+  '--flash-attn', 'on', '--cache-type-k', $kv, '--cache-type-v', $kv,
   '-t', "$Threads", '-tb', "$bt",
   '-b', "$UBatch", '-ub', "$UBatch",
-  '--load-mode', 'none'
+  '--load-mode', $loadMode
 )
+$kv = Join-Path $Root 'kvcache'; New-Item -ItemType Directory -Force -Path $kv | Out-Null
+if ($cfg.noSlotCache -ne $true) { $base += @('--slot-save-path', (Q $kv), '--cache-reuse', '256') }
 if ($cfg.sampling) { $base += ArgList $cfg.sampling }
 else { $base += @('--temp', '0.7', '--top-p', '0.8', '--top-k', '20', '--min-p', '0.05', '--presence-penalty', '0.5', '--repeat-penalty', '1.05') }
 if (($Vision -or $cfg.vision) -and $cfg.mmproj -and (Test-Path $cfg.mmproj)) { $base += @('--mmproj', (Q $cfg.mmproj), '--no-mmproj-offload') }

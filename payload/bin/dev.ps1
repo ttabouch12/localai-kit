@@ -64,14 +64,14 @@ function Test-Port([string]$h, [int]$p, [int]$ms = 500) {
 }
 function Get-Probe([string]$h) {
   $r = [ordered]@{}
-  foreach ($p in 22, 5555, 23, 80, 443, 8080) { $r[$p] = Test-Port $h $p }
+  foreach ($p in 22, 5555, 23, 80, 443, 8080) { $r["p$p"] = Test-Port $h $p }
   $adbList = (& adb devices 2>$null | Out-String)
   $r['adbListed'] = ($adbList -match [regex]::Escape("${h}:"))
   return $r
 }
 function Format-Probe($h, $r) {
   $names = @{ 22 = 'ssh'; 5555 = 'adb'; 23 = 'telnet'; 80 = 'http'; 443 = 'https'; 8080 = 'http-alt' }
-  $open = @(); foreach ($k in 22, 5555, 23, 80, 443, 8080) { if ($r[$k]) { $open += "$k/$($names[$k])" } }
+  $open = @(); foreach ($k in 22, 5555, 23, 80, 443, 8080) { if ($r["p$k"]) { $open += "$k/$($names[$k])" } }
   if ($r['adbListed']) { $open += 'adb(already connected)' }
   if (-not $open) { return "$h : no common ports open" }
   return "$h : open " + ($open -join ', ')
@@ -238,14 +238,14 @@ switch ($Action.ToLower()) {
     if (-not $name) { $name = 'host-' + ($h -replace '[^\w]', '-') }
     $r = Get-Probe $h
     Write-Host (Format-Probe $h $r)
-    if ($r[5555] -or $r['adbListed']) {
+    if ($r["p5555"] -or $r['adbListed']) {
       $serial = "${h}:5555"
       if (-not $r['adbListed']) { adb connect $serial | Write-Host }
       Upsert-Dev ([ordered]@{ name = $name; type = 'adb'; serial = $serial; note = 'auto' })
       $model = (& adb -s $serial shell getprop ro.product.model 2>&1 | Out-String).Trim()
       if ($LASTEXITCODE -eq 0) { Write-Host "CONNECTED: $name (adb $serial, $model). Use: dev run $name <cmd>" }
       else { Write-Host "NEED_AUTH: accept the 'Allow USB debugging' prompt on the device screen, then run: dev connect $h"; exit 11 }
-    } elseif ($r[22]) {
+    } elseif ($r["p22"]) {
       if (-not $user) { Write-Host "NEED_USER: ssh is open on $h. Ask the user for the username, then run: dev connect $h <user> [name]"; exit 10 }
       $d = [ordered]@{ name = $name; type = 'ssh'; host = $h; user = $user; note = 'auto' }
       if ($known -and $known.port) { $d.port = $known.port }; if ($known -and $known.key) { $d.key = $known.key }
@@ -255,7 +255,7 @@ switch ($Action.ToLower()) {
       if ($o -match '__ok__') { Write-Host ("CONNECTED: $name ($user@$h). " + ($o -replace '__ok__', '').Trim()); Write-Host "Use: dev run $name <cmd>" }
       elseif ($o -match '(?i)permission denied|password') { Write-Host "NEED_KEY: $user@$h needs a password. Ask the user to run (they type the password once): dev keysetup $name"; exit 11 }
       else { Write-Host "SSH_ERROR: $($o.Trim())"; exit 12 }
-    } elseif ($r[23]) {
+    } elseif ($r["p23"]) {
       $d = [ordered]@{ name = $name; type = 'telnet'; host = $h; port = 23; note = 'auto' }
       if ($user) { $d.user = $user }
       Upsert-Dev $d

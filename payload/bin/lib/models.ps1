@@ -104,9 +104,9 @@ function Update-Clients([string]$Default) {
 function Use-Profile([string]$Name) {
   $pf = Join-Path $ProfDir "$Name.json"
   if (-not (Test-Path $pf)) { throw "No profile '$Name'. Have: $((Get-ChildItem $ProfDir -Filter *.json).BaseName -join ', ')" }
+  Save-ActiveProfile   # first, so tuned values of the active profile are kept when re-selecting it
   $p = Read-JsonFile $pf
   if (-not (Test-Path $p.model)) { throw "Model file missing: $($p.model)" }
-  Save-ActiveProfile
   Write-JsonFile $LlmJson $p
   Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force
   Update-Clients $Name

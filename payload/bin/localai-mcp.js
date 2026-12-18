@@ -12,9 +12,12 @@ const { spawn, execSync } = require('child_process')
 
 const ROOT = path.resolve(__dirname, '..')
 const GATE = process.env.LOCALAI_URL || 'http://127.0.0.1:8089'
+const PVE_URL = process.env.LOCALAI_PVE_URL || 'http://192.168.1.171:8091' // Proxmox LXC 210: gpt-oss-20b on CPU, ~8 tok/s gen, ~17 tok/s prompt, unloads itself when idle
+const ARC_URL = process.env.LOCALAI_ARC_URL || 'http://127.0.0.1:8096' // Intel Arc iGPU: Gemma 4 E4B (Vulkan), ~17 tok/s, runs beside the RTX model
+const NPU_URL = process.env.LOCALAI_NPU_URL || 'http://127.0.0.1:8100' // Intel NPU: Qwen3-8B via OpenVINO, ~8 tok/s, short background jobs only
 const LOG = path.join(ROOT, 'logs', 'mcp-usage.jsonl')
 const MAX_FILE_CHARS = 160000 // ~45K tokens: fits the 64K context with room to answer
-const VERSION = '1.1.0'
+const VERSION = '1.2.0'
 const REPLY_DEADLINE_S = Number(process.env.LOCALAI_DEADLINE_S || 110) // host gives up near 140 s
 const jobs = new Map() // id -> { name, started, done, text, isError }
 let jobSeq = 0
@@ -33,14 +36,15 @@ function clip(s, max) {
 }
 
 // ---------------------------------------------------------------- local model
-const ROLES = { fast: 'qwen3.5-9b', light: 'qwen3.5-9b', careful: 'nemotron-3.5-lightning', agent: 'nemotron-3.5-lightning', main: 'nemotron-3.5-lightning', deep: 'qwen3.6-35b-a3b-max', vision: 'qwen3.6-35b-a3b-max', auto: 'auto' }
+const ROLES = { code: 'qwen3.6-35b-a3b-max', qwen4: 'qwen4-35b-a3b', fast: 'qwen3.5-9b', light: 'qwen3.5-9b', careful: 'nemotron-3.5-lightning', agent: 'nemotron-3.5-lightning', main: 'nemotron-3.5-lightning', deep: 'qwen3.6-35b-a3b-max', vision: 'qwen3.6-35b-a3b-max', auto: 'auto', pve: 'pve', proxmox: 'pve', arc: 'arc', helper: 'arc', npu: 'npu', background: 'npu' }
 function pickModel(m, dflt) { const k = String(m || dflt || 'auto').toLowerCase(); return ROLES[k] || m }
-async function chat(messages, maxTokens = 2048, timeoutS = 600, model) {
+async function chat(messages, maxTokens = 2048, timeoutS = 600, model, opts = {}) {
   const c = cfg()
   const t0 = Date.now()
-  const r = await fetch(`${GATE}/v1/chat/completions`, {
+  const remote = model === 'pve'; const lane = model === 'arc' ? { url: ARC_URL, name: 'gemma-4-e4b-arc' } : model === 'npu' ? { url: NPU_URL, name: 'qwen3-8b-npu', v3: true } : null
+  const r = await fetch(lane ? `${lane.url}${lane.v3 ? "/v3" : "/v1"}/chat/completions` : `${remote ? PVE_URL : GATE}/v1/chat/completions`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: model || c.alias || 'local', messages, max_tokens: maxTokens, stream: false }),
+    body: JSON.stringify({ model: lane ? lane.name : (model || c.alias || 'local'), messages, max_tokens: maxTokens, stream: false, ...(lane ? { temperature: 0.6 } : {}), ...opts }),
     signal: AbortSignal.timeout(timeoutS * 1000)
   })
   if (!r.ok) throw new Error(`local model HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`)
@@ -48,8 +52,9 @@ async function chat(messages, maxTokens = 2048, timeoutS = 600, model) {
   const text = (j.choices?.[0]?.message?.content || '').trim()
   const u = j.usage || {}
   const secs = Math.round((Date.now() - t0) / 100) / 10
-  logUse({ tool: 'chat', model: c.alias, in: u.prompt_tokens || 0, out: u.completion_tokens || 0, secs })
-  return { text, in: u.prompt_tokens || 0, out: u.completion_tokens || 0, secs, model: c.alias }
+  const mname = remote ? 'pve-gpt-oss-20b' : lane ? lane.name : (model && model !== 'auto' ? model : c.alias)
+  logUse({ tool: 'chat', model: mname, in: u.prompt_tokens || 0, out: u.completion_tokens || 0, secs })
+  return { text, in: u.prompt_tokens || 0, out: u.completion_tokens || 0, secs, model: mname }
 }
 
 function readInputs(paths) {
@@ -138,6 +143,7 @@ function loopGuard(idleS = 240) {
     if (Date.now() - lastTool > idleS * 1000) return `NO-PROGRESS GUARD: no tool call for ${idleS}s (model was only talking/thinking)`
     buf += chunk; const lines = buf.split('\n'); buf = lines.pop()
     for (const line of lines) {
+      if (line.includes('toolcall_')) lastTool = Date.now() // writing a long file streams tool-call args: that is progress
       if (!line.startsWith('{') || !line.includes('tool_execution_start')) continue
       let e; try { e = JSON.parse(line) } catch { continue }
       lastTool = Date.now()
@@ -161,7 +167,9 @@ const TOOLS = [
         prompt: { type: 'string', description: 'What to do. Ask for a short, specific answer.' },
         files: { type: 'array', items: { type: 'string' }, description: 'Absolute Windows paths of files or folders to include (up to ~160K chars in total).' },
         system: { type: 'string', description: 'Optional system prompt.' },
-        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, ~39 tok/s, text only; good for web files, notes, shell chores), deep/vision = Qwen3.6 35B (images, 128K ctx; use it for Kotlin/Compose/Android code and for translations: in field tests it compiled where Nemotron failed and its Turkish/Persian were clearly better), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
+        mode: { type: 'string', description: 'Set "code" for writing or reviewing code: low randomness (temperature 0.2, top_p 0.9, no repeat penalty).' },
+        temperature: { type: 'number', description: 'Override sampling temperature (0-1.5).' },
+        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, ~39 tok/s, text only; good for web files, notes, shell chores), deep/vision = Qwen3.6 35B (images, 128K ctx; use it for Kotlin/Compose/Android code and for translations: in field tests it compiled where Nemotron failed and its Turkish/Persian were clearly better), pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s output but only ~17 tok/s prompt reading: use it for SHORT inputs (under ~1500 tokens) and long outputs, in parallel with a laptop job; never for agents or big files), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
         max_tokens: { type: 'integer', description: 'Answer length limit (default 2048).' }
       },
       required: ['prompt']
@@ -193,11 +201,36 @@ const TOOLS = [
         min_bytes: { type: 'integer', description: 'Smallest acceptable size per deliverable (default 200). A stub below this reports TOO SMALL.' },
         check: { type: 'string', description: 'PowerShell command run in cwd AFTER the agent finishes, e.g. ".\\gradlew.bat assembleDebug -q", "node --check probe.js; node probe.js https://x", "npm test". Exit code 0 = CHECK PASS. Strongly recommended: it is the real verdict.' },
         cwd: { type: 'string', description: 'Working folder (default C:\\LocalAI\\workspace).' },
-        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, ~39 tok/s, text only; good for web files, notes, shell chores), deep/vision = Qwen3.6 35B (images, 128K ctx; use it for Kotlin/Compose/Android code and for translations: in field tests it compiled where Nemotron failed and its Turkish/Persian were clearly better), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
+        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, ~39 tok/s, text only; good for web files, notes, shell chores), deep/vision = Qwen3.6 35B (images, 128K ctx; use it for Kotlin/Compose/Android code and for translations: in field tests it compiled where Nemotron failed and its Turkish/Persian were clearly better), pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s output but only ~17 tok/s prompt reading: use it for SHORT inputs (under ~1500 tokens) and long outputs, in parallel with a laptop job; never for agents or big files), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
         timeout_s: { type: 'integer', description: 'Default 480, max 1200. Short is better: split big jobs.' },
         idle_s: { type: 'integer', description: 'Stop after this many seconds without a tool call (default 240, max 600). Use ~420 for jobs that write a long file in one go.' }
       },
       required: ['task']
+    }
+  },
+  {
+    name: 'local_web',
+    description: 'Research with proof. Fetches web pages ON THE PC (its network, no Claude tokens for the page text), and the local model answers with a verbatim quote + URL for every claim. Each quote is checked against the fetched text: unverifiable claims are flagged. Use for docs, release notes, API references, changelogs.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        urls: { type: 'array', items: { type: 'string' }, description: 'Up to 5 page URLs to read.' },
+        question: { type: 'string', description: 'What to find out. Narrow is better.' },
+        model: { type: 'string', description: 'Model role (default deep = Qwen3.6, 128K context).' }
+      },
+      required: ['urls', 'question']
+    }
+  },
+  {
+    name: 'local_cache',
+    description: 'Save or restore the local model\'s processed context (KV cache) on disk, so a big input (API spec, repo files) is read once and reused in later calls. action: save (after a local_ask that read the files), restore (before asking about the same files), list, erase. Only valid for the same model and settings.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['save', 'restore', 'list', 'erase'] },
+        name: { type: 'string', description: 'Cache name, e.g. simbridge-api (letters, digits, - and _).' }
+      },
+      required: ['action']
     }
   },
   {
@@ -246,12 +279,15 @@ async function callWithDeadline(name, a) {
 async function callTool(name, a) {
   if (name === 'local_ask') {
     const inp = readInputs(a.files)
+    if (pickModel(a.model, 'auto') === 'pve' && inp.text.length > 9000) { inp.text = inp.text.slice(0, 9000); inp.notes.push('pve reads only ~17 tok/s: input cut to 9000 chars; use the laptop model for big inputs') }
     const msgs = []
     msgs.push({ role: 'system', content: a.system || 'You are a precise assistant. Answer briefly and concretely. Use only facts present in the input. Copy names, identifiers, keys and numbers exactly as they appear in the input, in backticks. Never invent or guess identifiers; if something is not in the input, say "not found in input".' })
     let user = a.prompt
     if (inp.text) user = `${inp.text}\n\n===== TASK =====\n${a.prompt}`
     msgs.push({ role: 'user', content: user })
-    const r = await chat(msgs, a.max_tokens || 2048, 600, pickModel(a.model, 'auto'))
+    const opts = a.mode === 'code' ? { temperature: 0.2, top_p: 0.9, repeat_penalty: 1.0, presence_penalty: 0 } : {}
+    if (typeof a.temperature === 'number') opts.temperature = a.temperature
+    const r = await chat(msgs, a.max_tokens || 2048, 600, pickModel(a.model, a.mode === 'code' ? 'code' : 'auto'), opts)
     const notes = inp.notes.length ? `\n[input notes: ${inp.notes.join('; ')}]` : ''
     let check = ''
     if (inp.text) {
@@ -289,13 +325,16 @@ async function callTool(name, a) {
     const cwd = a.cwd || path.join(ROOT, 'workspace')
     const args = [cli, '--mode', 'json', '--no-session']
     const agentModel = pickModel(a.model, 'agent')
+    if (agentModel === 'pve') return 'ERROR: model pve (Proxmox, ~17 tok/s prompt reading) cannot run agent jobs; use local_ask with model pve for small single-shot jobs, or an agent on the laptop.'
     if (c.alias) args.push('--provider', 'local', '--model', agentModel === 'auto' ? c.alias : agentModel)
     let dl = a.deliverable || []
     if (typeof dl === 'string') { try { dl = dl.trim().startsWith('[') ? JSON.parse(dl) : dl.split(/[;\n]/) } catch { dl = [dl] } }
     dl = [].concat(dl).map(x => String(x).trim()).filter(Boolean)
     const t0 = Date.now()
     const gitNew = () => { try { return new Set(execSync('git status --porcelain --untracked-files=all', { cwd, encoding: 'utf8', windowsHide: true, timeout: 20000 }).split(/\r?\n/).filter(l => l.startsWith('??')).map(l => l.slice(3).trim().replace(/^"|"$/g, ''))) } catch { return null } }
-    const before = gitNew()
+    const walk = (dir, out = [], depth = 0) => { if (depth > 6 || out.length > 5000) return out; let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }) } catch { return out }; for (const e of ents) { if (/^(node_modules|\.git|build|\.gradle|\.idea|dist|out)$/.test(e.name)) continue; const f = path.join(dir, e.name); if (e.isDirectory()) walk(f, out, depth + 1); else out.push(path.relative(cwd, f).replace(/\\/g, '/')) } return out }
+    const snap = () => gitNew() || new Set(walk(cwd))
+    const before = snap()
     let task = a.task
     if (dl.length) task += `\n\nREQUIRED OUTPUT: create/update exactly: ${dl.join(', ')}. Write it early and update it as you go; an unfinished file is better than none.`
     task += '\nRules: act with tools right away, keep thinking short, do not repeat a failing command, stop after the done criteria are met.'
@@ -336,12 +375,57 @@ async function callTool(name, a) {
     const tail = (r.code !== 0 || loopNote) && lastCalls.length ? `\nlast tool calls: ${lastCalls.join(' | ')}` : ''
     const verdict = dl.length ? `\nDELIVERABLE: ${dlState.join('; ')}` : '\nDELIVERABLE: none declared (verify yourself)'
     const files = written.size ? `\nfiles written: ${[...written].slice(0, 15).join(', ')}` : '\nfiles written: none'
-    const after = before ? gitNew() : null
+    const after = before ? snap() : null
     const norm = f => f.replace(/\\/g, '/').toLowerCase()
     const wanted = new Set(dl.map(f => norm(path.relative(cwd, path.isAbsolute(f) ? f : path.join(cwd, f)))))
     const extra = after ? [...after].filter(f => !before.has(f) && !wanted.has(norm(f))) : []
     const extraNote = extra.length ? `\nEXTRA FILES (not requested; review or delete): ${extra.slice(0, 15).join(', ')}` : ''
     return `${clip(final, 5000)}\n${verdict}${checkRes}${files}${extraNote}${tail}\n[local agent ${agentModel === 'auto' ? c.alias : agentModel}: ${r.secs}s, exit ${r.code}, tools: ${used}, ~${inTok} in / ${outTok} out tokens. Verify before trusting.]`
+  }
+  if (name === 'local_web') {
+    const urls = [].concat(a.urls || []).slice(0, 5)
+    const pages = []; const notes = []
+    for (const u of urls) {
+      try {
+        const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (LocalAI research)' }, signal: AbortSignal.timeout(30000), redirect: 'follow' })
+        let t = await r.text()
+        t = t.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ')
+          .replace(/<(br|p|div|li|h[1-6]|tr|pre|section|article)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+          .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim()
+        if (!r.ok) notes.push(`${u}: HTTP ${r.status}`)
+        if (!t) { notes.push(`${u}: EMPTY page text (JavaScript-only site? use a browser instead)`); continue }
+        pages.push({ u, t: t.slice(0, Math.floor(90000 / Math.max(1, urls.length))) }) // ~25K tokens total: fits every profile
+      } catch (e) { notes.push(`${u}: ${e.message}`) }
+    }
+    if (!pages.length) return `FAILED: no page text fetched. ${notes.join('; ')}`
+    const doc = pages.map(p => `===== URL: ${p.u} =====\n${p.t}`).join('\n\n')
+    const r = await chat([
+      { role: 'system', content: 'Answer only from the pages. For every claim write a line: CLAIM: <short claim> | QUOTE: "<exact words copied from the page, 5-30 words>" | URL: <url>. If the pages do not answer something, write NOT FOUND for it. No other text.' },
+      { role: 'user', content: `${doc}\n\n===== QUESTION =====\n${a.question}` }
+    ], 1500, 600, pickModel(a.model, 'deep'), { temperature: 0.2 })
+    const squash = x => x.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f\u0400-\u04ff]+/g, ' ').trim() // ignore markdown, pipes, quotes, punctuation
+    const all = squash(doc)
+    const lines = r.text.split(/\r?\n/).filter(l => l.trim())
+    let ok = 0, bad = 0
+    const out = lines.map(l => {
+      if (!/^\s*CLAIM:/i.test(l)) return l
+      const m = l.match(/QUOTE:\s*"?(.{8,600}?)"?\s*\|\s*URL:/i) || l.match(/QUOTE:\s*"([^"]{8,600})"/i)
+      if (!m) { bad++; return l + '  [NO QUOTE: unverified]' }
+      if (all.includes(squash(m[1]))) { ok++; return l + '  [quote verified]' }
+      bad++; return l + '  [QUOTE NOT FOUND ON PAGE: treat as unverified]'
+    })
+    return `${out.join('\n')}\n[${ok} quotes verified, ${bad} not found${notes.length ? '; fetch notes: ' + notes.join('; ') : ''}]` + footer(r)
+  }
+  if (name === 'local_cache') {
+    const n = String(a.name || '').replace(/[^\w-]/g, '')
+    const dir = path.join(ROOT, 'kvcache')
+    if (a.action === 'list') { let f = []; try { f = fs.readdirSync(dir).filter(x => x.endsWith('.bin')).map(x => { const st = fs.statSync(path.join(dir, x)); return `${x.replace(/\.bin$/, '')} (${Math.round(st.size / 1048576)} MB, ${new Date(st.mtimeMs).toISOString().slice(0, 16)})` }) } catch {}; return f.length ? f.join('\n') : 'no saved caches' }
+    if (!n) throw new Error('name required')
+    const r = await fetch(`${GATE}/slots/0?action=${a.action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ filename: `${n}.bin` }), signal: AbortSignal.timeout(300000) })
+    const t = await r.text()
+    if (!r.ok) return `FAILED (${r.status}): ${t.slice(0, 300)}. The model server needs --slot-save-path; some models (hybrid/recurrent) may not support it.`
+    return `${a.action} ${n}: ${t.slice(0, 300)}`
   }
   if (name === 'local_status') {
     const c = cfg()

@@ -75,7 +75,11 @@ foreach ($t in $tests) {
     if (Test-Path $actions) { $cmds = @(Get-Content $actions | Select-Object -Skip $before | ForEach-Object { ($_ -split '\|', 2)[1].Trim() }) }
   } else {
     $last = ''
-    foreach ($l in [IO.File]::ReadAllLines($of)) {
+    $raw = ''
+    for ($try = 0; $try -lt 10; $try++) {
+      try { $fs = New-Object IO.FileStream($of, 'Open', 'Read', 'ReadWrite'); $sr = New-Object IO.StreamReader($fs); $raw = $sr.ReadToEnd(); $sr.Close(); break } catch { Start-Sleep 1 }
+    }
+    foreach ($l in ($raw -split "`r?`n")) {
       if (-not $l.StartsWith('{')) { continue }
       try { $e = $l | ConvertFrom-Json } catch { continue }
       if ($e.type -eq 'tool_execution_start') {
@@ -99,7 +103,7 @@ foreach ($t in $tests) {
   if ($pass -and $t.check) {
     $kind, $val = $t.check -split ':', 2
     if ($kind -eq 'memory') { $ok = (Get-Content (Join-Path $Root 'claude-home\memory.md') -Raw) -match [regex]::Escape($val) }
-    else { $ok = Test-Path (Join-Path $Root $val) }
+    else { $ok = $false; foreach ($alt in ($val -split '\|')) { $alt = [Environment]::ExpandEnvironmentVariables($alt); if (-not [IO.Path]::IsPathRooted($alt)) { $alt = Join-Path $Root $alt }; if (Test-Path $alt) { $ok = $true } } }
     if (-not $ok) { $pass = $false; $why = "check failed: $($t.check)" }
   }
   if ($t.cleanup) { powershell -NoProfile -ExecutionPolicy Bypass -Command "`$env:Path += ';$PSScriptRoot'; $($t.cleanup)" | Out-Null }

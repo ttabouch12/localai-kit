@@ -40,6 +40,12 @@ foreach ($name in $Profiles) {
   if ($j) { $results += [pscustomobject]@{ profile = $name; model = $j.model; passed = [int]$j.passed; total = [int]$j.total; seconds = [int]$j.seconds; tps = $tps } }
 }
 
+# include earlier results for profiles not rerun now, so a partial run still compares all models
+foreach ($p in Get-Profiles) {
+  if ($results | Where-Object { $_.profile -eq $p.profile }) { continue }
+  $j = Read-JsonFile (Join-Path $LaiRoot "logs\tests\summary-bench-$($p.profile).json")
+  if ($j -and [int]$j.total -gt 0) { $results += [pscustomobject]@{ profile = $p.profile; model = $j.model; passed = [int]$j.passed; total = [int]$j.total; seconds = [int]$j.seconds; tps = 'earlier run' } }
+}
 if (-not $results) {
   Write-Host 'No profile finished the benchmark.' -ForegroundColor Red
   if ($startCfg -and $startCfg.profile) { Use-Profile $startCfg.profile }

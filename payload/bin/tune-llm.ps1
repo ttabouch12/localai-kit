@@ -53,7 +53,7 @@ function Invoke-Bench([string]$label) {
   $req = [Net.HttpWebRequest]::Create("http://127.0.0.1:$port/completion")
   $req.Method = 'POST'; $req.ContentType = 'application/json'; $req.Proxy = $null
   $req.Timeout = 900000; $req.ReadWriteTimeout = 900000
-  $body = @{ prompt = $prompt; n_predict = $GenTokens; cache_prompt = $false; stream = $true; return_progress = $true; temperature = 0.6 } | ConvertTo-Json
+  $body = @{ prompt = $prompt; n_predict = $GenTokens; cache_prompt = $false; stream = $true; return_progress = $true; temperature = 0.6; ignore_eos = $true; presence_penalty = 0; repeat_penalty = 1.0 } | ConvertTo-Json
   $bytes = [Text.Encoding]::UTF8.GetBytes($body); $req.ContentLength = $bytes.Length
   Status "$label sending prompt..."
   $rs = $req.GetRequestStream(); $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
@@ -95,7 +95,6 @@ function Measure-Run([int]$n, [int]$t) {
 }
 
 Write-Host "Tuning. Each run: load model (~20s), process ~$($PromptRepeats * 15) prompt tokens, generate $GenTokens tokens."
-if ($cfg.moe -eq $false -or "$($cfg.gpuLayers)" -eq '0') { $MoeCandidates = @([int]$cfg.ncmoe); Write-Host 'Dense model or CPU-only: no expert split to tune; measuring threads only.' }
 Write-Host 'Pass 1: expert offload split (stops early once VRAM is full)'
 $res = @()
 foreach ($n in $MoeCandidates) {
@@ -119,6 +118,7 @@ foreach ($t in $ThreadCandidates) {
   if ($m) { $tres += $m }
 }
 $final = $tres | Sort-Object tg -Descending | Select-Object -First 1
+if (-not $final -or $final.tg -le 0) { Write-Host ''; Write-Host 'No valid generation speed measured: config left unchanged.' -ForegroundColor Yellow; exit 1 }
 
 $cfg.ncmoe = $final.n; $cfg.threads = $final.t; $cfg.tuned = $true
 [IO.File]::WriteAllText($cfgPath, ($cfg | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
