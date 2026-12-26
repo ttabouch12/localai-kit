@@ -47,9 +47,10 @@ function Update-Clients([string]$Default) {
     $models += [ordered]@{
       id = $p.alias; name = "$($p.name) (local)"; reasoning = [bool]$p.reasoning; input = $inp
       cost = [ordered]@{ input = 0; output = 0; cacheRead = 0; cacheWrite = 0 }
-      contextWindow = [int]$p.ctx; maxTokens = 8192
+      contextWindow = [int]$p.ctx; maxTokens = 32768
     }
   }
+  $models += [ordered]@{ id = 'auto'; name = 'Auto (gate picks the model)'; reasoning = $false; input = @('text'); cost = [ordered]@{ input = 0; output = 0; cacheRead = 0; cacheWrite = 0 }; contextWindow = 32768; maxTokens = 32768 }
   $piModels = [ordered]@{
     '$schema' = 'https://pi.dev/schemas/models.schema.json'
     providers = [ordered]@{
@@ -84,6 +85,7 @@ function Update-Clients([string]$Default) {
       $entry = [ordered]@{ name = "$($p.name) (local)"; tool_call = $true; reasoning = [bool]$p.reasoning; limit = [ordered]@{ context = [int]$p.ctx; output = 8192 } }
       $m | Add-Member -NotePropertyName $p.alias -NotePropertyValue $entry
     }
+    $m | Add-Member -NotePropertyName 'auto' -NotePropertyValue ([ordered]@{ name = 'Auto (gate picks the model)'; tool_call = $true; reasoning = $false; limit = [ordered]@{ context = 32768; output = 8192 } })
     $oc.provider.llamacpp.models = $m
     Set-Prop $oc 'model' "llamacpp/$($def.alias)"
     Set-Prop $oc 'small_model' "llamacpp/$($def.alias)"
@@ -108,6 +110,7 @@ function Use-Profile([string]$Name) {
   $p = Read-JsonFile $pf
   if (-not (Test-Path $p.model)) { throw "Model file missing: $($p.model)" }
   Write-JsonFile $LlmJson $p
-  Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force
+  & (Join-Path (Split-Path $PSScriptRoot -Parent) 'stop-llm.ps1') | Out-Null
   Update-Clients $Name
 }
+

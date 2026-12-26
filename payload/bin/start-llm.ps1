@@ -6,6 +6,7 @@
   -NCpuMoe/-Threads/-Ctx/-UBatch override config (used by tune-llm)
   Profile keys used: model, mmproj, alias, ctx, moe (true = MoE expert offload with ncmoe),
   gpuLayers, threads, batchThreads, ubatch, sampling[], extraArgs[], fallbackArgs[].
+  Profile key engine = "polystrata": starts PolyStrata with engineConfig instead of llama-server.
   If llama-server rejects an extraArgs flag, it retries once with fallbackArgs.
 #>
 param(
@@ -30,6 +31,25 @@ function Test-Up {
 }
 
 if ($IfNotRunning -and (Test-Up)) { if (-not $Quiet) { Write-Host "llm already running on port $port" }; exit 0 }
+
+if ($cfg.engine -eq 'polystrata') {
+  & (Join-Path $PSScriptRoot 'stop-llm.ps1') | Out-Null
+  $env:PYTHONUTF8 = '1'
+  $t = $cfg.engineDir; $log = Join-Path $Root 'logs\polystrata.log'
+  $pa = @('"' + (Join-Path $t 'serve\server.py') + '"', '--engine', 'strata', '--config', ('"' + $cfg.engineConfig + '"'), '--port', "$port")
+  $p = Start-Process -FilePath (Join-Path $t '.venv\Scripts\python.exe') -ArgumentList $pa -WorkingDirectory $t -WindowStyle Hidden -PassThru -RedirectStandardOutput "$log.out" -RedirectStandardError $log
+  $null = $p.Handle
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
+    if (Test-Up) { if (-not $Quiet) { Write-Host "Ready on http://127.0.0.1:$port ($([int]$sw.Elapsed.TotalSeconds)s)" }; exit 0 }
+    if ($p.HasExited) { if (-not $Quiet) { Get-Content $log -Tail 15 }; exit 2 }
+    Start-Sleep 1
+  }
+  if (-not $Quiet) { Write-Host "Timed out. See $log" }
+  exit 3
+}
+if (Get-Process strata-poly -ErrorAction SilentlyContinue) { & (Join-Path $PSScriptRoot 'stop-llm.ps1') | Out-Null }
+
 if (Get-Process llama-server -ErrorAction SilentlyContinue) {
   if ($IfNotRunning) {
     $sw = [Diagnostics.Stopwatch]::StartNew()

@@ -13,11 +13,9 @@ const { spawn, execSync } = require('child_process')
 const ROOT = path.resolve(__dirname, '..')
 const GATE = process.env.LOCALAI_URL || 'http://127.0.0.1:8089'
 const PVE_URL = process.env.LOCALAI_PVE_URL || 'http://192.168.1.171:8091' // Proxmox LXC 210: gpt-oss-20b on CPU, ~8 tok/s gen, ~17 tok/s prompt, unloads itself when idle
-const ARC_URL = process.env.LOCALAI_ARC_URL || 'http://127.0.0.1:8096' // Intel Arc iGPU: Gemma 4 E4B (Vulkan), ~17 tok/s, runs beside the RTX model
-const NPU_URL = process.env.LOCALAI_NPU_URL || 'http://127.0.0.1:8100' // Intel NPU: Qwen3-8B via OpenVINO, ~8 tok/s, short background jobs only
 const LOG = path.join(ROOT, 'logs', 'mcp-usage.jsonl')
 const MAX_FILE_CHARS = 160000 // ~45K tokens: fits the 64K context with room to answer
-const VERSION = '1.2.0'
+const VERSION = '1.3.0'
 const REPLY_DEADLINE_S = Number(process.env.LOCALAI_DEADLINE_S || 110) // host gives up near 140 s
 const jobs = new Map() // id -> { name, started, done, text, isError }
 let jobSeq = 0
@@ -36,15 +34,16 @@ function clip(s, max) {
 }
 
 // ---------------------------------------------------------------- local model
-const ROLES = { code: 'qwen3.6-35b-a3b-max', qwen4: 'qwen4-35b-a3b', fast: 'qwen3.5-9b', light: 'qwen3.5-9b', careful: 'nemotron-3.5-lightning', agent: 'nemotron-3.5-lightning', main: 'nemotron-3.5-lightning', deep: 'qwen3.6-35b-a3b-max', vision: 'qwen3.6-35b-a3b-max', auto: 'auto', pve: 'pve', proxmox: 'pve', arc: 'arc', helper: 'arc', npu: 'npu', background: 'npu' }
+// main = Qwen4 on PolyStrata; vision/long = Qwen3.6 on llama.cpp (images, 128K context); nemotron = backup. Old arc/npu names map to main.
+const ROLES = { main: 'qwen4-35b-a3b', agent: 'qwen4-35b-a3b', code: 'qwen4-35b-a3b', deep: 'qwen4-35b-a3b', careful: 'qwen4-35b-a3b', fast: 'qwen4-35b-a3b', light: 'qwen4-35b-a3b', qwen4: 'qwen4-35b-a3b', arc: 'qwen4-35b-a3b', helper: 'qwen4-35b-a3b', npu: 'qwen4-35b-a3b', background: 'qwen4-35b-a3b', vision: 'qwen3.6-35b-a3b-max', long: 'qwen3.6-35b-a3b-max', qwen36: 'qwen3.6-35b-a3b-max', nemotron: 'nemotron-3.5-lightning', auto: 'auto', pve: 'pve', proxmox: 'pve' }
 function pickModel(m, dflt) { const k = String(m || dflt || 'auto').toLowerCase(); return ROLES[k] || m }
 async function chat(messages, maxTokens = 2048, timeoutS = 600, model, opts = {}) {
   const c = cfg()
   const t0 = Date.now()
-  const remote = model === 'pve'; const lane = model === 'arc' ? { url: ARC_URL, name: 'gemma-4-e4b-arc' } : model === 'npu' ? { url: NPU_URL, name: 'qwen3-8b-npu', v3: true } : null
-  const r = await fetch(lane ? `${lane.url}${lane.v3 ? "/v3" : "/v1"}/chat/completions` : `${remote ? PVE_URL : GATE}/v1/chat/completions`, {
+  const remote = model === 'pve'
+  const r = await fetch(`${remote ? PVE_URL : GATE}/v1/chat/completions`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: lane ? lane.name : (model || c.alias || 'local'), messages, max_tokens: maxTokens, stream: false, ...(lane ? { temperature: 0.6 } : {}), ...opts }),
+    body: JSON.stringify({ model: model || c.alias || 'local', messages, max_tokens: maxTokens, stream: false, ...opts }),
     signal: AbortSignal.timeout(timeoutS * 1000)
   })
   if (!r.ok) throw new Error(`local model HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`)
@@ -52,7 +51,7 @@ async function chat(messages, maxTokens = 2048, timeoutS = 600, model, opts = {}
   const text = (j.choices?.[0]?.message?.content || '').trim()
   const u = j.usage || {}
   const secs = Math.round((Date.now() - t0) / 100) / 10
-  const mname = remote ? 'pve-gpt-oss-20b' : lane ? lane.name : (model && model !== 'auto' ? model : c.alias)
+  const mname = remote ? 'pve-gpt-oss-20b' : (model && model !== 'auto' ? model : c.alias)
   logUse({ tool: 'chat', model: mname, in: u.prompt_tokens || 0, out: u.completion_tokens || 0, secs })
   return { text, in: u.prompt_tokens || 0, out: u.completion_tokens || 0, secs, model: mname }
 }
@@ -169,7 +168,7 @@ const TOOLS = [
         system: { type: 'string', description: 'Optional system prompt.' },
         mode: { type: 'string', description: 'Set "code" for writing or reviewing code: low randomness (temperature 0.2, top_p 0.9, no repeat penalty).' },
         temperature: { type: 'number', description: 'Override sampling temperature (0-1.5).' },
-        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, ~39 tok/s, text only; good for web files, notes, shell chores), deep/vision = Qwen3.6 35B (images, 128K ctx; use it for Kotlin/Compose/Android code and for translations: in field tests it compiled where Nemotron failed and its Turkish/Persian were clearly better), pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s output but only ~17 tok/s prompt reading: use it for SHORT inputs (under ~1500 tokens) and long outputs, in parallel with a laptop job; never for agents or big files), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
+        model: { type: 'string', description: 'Local model role: main/agent/code/deep = Qwen4 35B on PolyStrata (default, ~46 tok/s writing, ~900 tok/s reading, 64K context, text only; best coding results), vision/long = Qwen3.6 35B (images, 128K context, ~28 tok/s), nemotron = backup, pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s; SHORT inputs only, in parallel with a laptop job, never for agents), auto = whatever is loaded. Switching models costs ~20-40 s. Default: ask=auto, agent=main.' },
         max_tokens: { type: 'integer', description: 'Answer length limit (default 2048).' }
       },
       required: ['prompt']
@@ -201,7 +200,7 @@ const TOOLS = [
         min_bytes: { type: 'integer', description: 'Smallest acceptable size per deliverable (default 200). A stub below this reports TOO SMALL.' },
         check: { type: 'string', description: 'PowerShell command run in cwd AFTER the agent finishes, e.g. ".\\gradlew.bat assembleDebug -q", "node --check probe.js; node probe.js https://x", "npm test". Exit code 0 = CHECK PASS. Strongly recommended: it is the real verdict.' },
         cwd: { type: 'string', description: 'Working folder (default C:\\LocalAI\\workspace).' },
-        model: { type: 'string', description: 'Local model role: main/agent/careful = Nemotron 3.5 Lightning (default, ~39 tok/s, text only; good for web files, notes, shell chores), deep/vision = Qwen3.6 35B (images, 128K ctx; use it for Kotlin/Compose/Android code and for translations: in field tests it compiled where Nemotron failed and its Turkish/Persian were clearly better), pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s output but only ~17 tok/s prompt reading: use it for SHORT inputs (under ~1500 tokens) and long outputs, in parallel with a laptop job; never for agents or big files), fast/light = Qwen3.5-9B (small), auto = whatever is loaded. Switching models costs ~30-60 s load. Default: ask=auto, agent=agent.' },
+        model: { type: 'string', description: 'Local model role: main/agent/code/deep = Qwen4 35B on PolyStrata (default, ~46 tok/s writing, ~900 tok/s reading, 64K context, text only; best coding results), vision/long = Qwen3.6 35B (images, 128K context, ~28 tok/s), nemotron = backup, pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s; SHORT inputs only, in parallel with a laptop job, never for agents), auto = whatever is loaded. Switching models costs ~20-40 s. Default: ask=auto, agent=main.' },
         timeout_s: { type: 'integer', description: 'Default 480, max 1200. Short is better: split big jobs.' },
         idle_s: { type: 'integer', description: 'Stop after this many seconds without a tool call (default 240, max 600). Use ~420 for jobs that write a long file in one go.' }
       },
@@ -216,14 +215,14 @@ const TOOLS = [
       properties: {
         urls: { type: 'array', items: { type: 'string' }, description: 'Up to 5 page URLs to read.' },
         question: { type: 'string', description: 'What to find out. Narrow is better.' },
-        model: { type: 'string', description: 'Model role (default deep = Qwen3.6, 128K context).' }
+        model: { type: 'string', description: 'Model role (default main = Qwen4).' }
       },
       required: ['urls', 'question']
     }
   },
   {
     name: 'local_cache',
-    description: 'Save or restore the local model\'s processed context (KV cache) on disk, so a big input (API spec, repo files) is read once and reused in later calls. action: save (after a local_ask that read the files), restore (before asking about the same files), list, erase. Only valid for the same model and settings.',
+    description: 'Save or restore the local model\'s processed context (KV cache) on disk, so a big input (API spec, repo files) is read once and reused in later calls. action: save (after a local_ask that read the files), restore (before asking about the same files), list, erase. Works only with model "long" (Qwen3.6 on llama.cpp), not with the main model.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -287,7 +286,7 @@ async function callTool(name, a) {
     msgs.push({ role: 'user', content: user })
     const opts = a.mode === 'code' ? { temperature: 0.2, top_p: 0.9, repeat_penalty: 1.0, presence_penalty: 0 } : {}
     if (typeof a.temperature === 'number') opts.temperature = a.temperature
-    const r = await chat(msgs, a.max_tokens || 2048, 600, pickModel(a.model, a.mode === 'code' ? 'code' : 'auto'), opts)
+    const r = await chat(msgs, a.max_tokens || 2048, 600, pickModel(a.model, inp.text.length > 120000 ? 'long' : a.mode === 'code' ? 'code' : 'auto'), opts)
     const notes = inp.notes.length ? `\n[input notes: ${inp.notes.join('; ')}]` : ''
     let check = ''
     if (inp.text) {
@@ -422,6 +421,7 @@ async function callTool(name, a) {
     const dir = path.join(ROOT, 'kvcache')
     if (a.action === 'list') { let f = []; try { f = fs.readdirSync(dir).filter(x => x.endsWith('.bin')).map(x => { const st = fs.statSync(path.join(dir, x)); return `${x.replace(/\.bin$/, '')} (${Math.round(st.size / 1048576)} MB, ${new Date(st.mtimeMs).toISOString().slice(0, 16)})` }) } catch {}; return f.length ? f.join('\n') : 'no saved caches' }
     if (!n) throw new Error('name required')
+    if (cfg().engine === 'polystrata') return `NOT SUPPORTED on the main model: ${cfg().alias} runs on PolyStrata, which has no disk cache for prompts. Use model "long" (Qwen3.6 on llama.cpp) for local_ask first, then local_cache.`
     const r = await fetch(`${GATE}/slots/0?action=${a.action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ filename: `${n}.bin` }), signal: AbortSignal.timeout(300000) })
     const t = await r.text()
     if (!r.ok) return `FAILED (${r.status}): ${t.slice(0, 300)}. The model server needs --slot-save-path; some models (hybrid/recurrent) may not support it.`

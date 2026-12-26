@@ -50,6 +50,19 @@ Run it in PowerShell. It downloads the kit, asks for admin rights, and opens the
 | Phone | `telegram-setup`: chat with your agent from Telegram (only your account is allowed) |
 | Docker | Docker Desktop + WSL2 (RAM-capped so the model keeps its memory) |
 
+## Main model: Qwen4 35B-A3B on PolyStrata
+
+Since 2026-12-26 the main model runs on [PolyStrata](https://github.com/VecSzn/PolyStrata) instead of llama.cpp. llama.cpp stays installed for images, long inputs and as a fallback. Measured on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB RAM):
+
+| Model and engine | Writing | Reading | Coding test (4 hidden tests) |
+|---|---|---|---|
+| Qwen4, PolyStrata | 46 tok/s | 906 tok/s | 4/4 twice, 47-77 s |
+| Qwen3.6, PolyStrata | 47 tok/s | 1,376 tok/s | 4/4 twice, 207-246 s |
+| Qwen3.6, llama.cpp | 28 tok/s | 666 tok/s | 3/4, 374 s |
+| Nemotron 3.5, llama.cpp | 31 tok/s | 537 tok/s | 2/4, 151 s |
+
+After the normal install, run `payload\polystrata\setup-polystrata.ps1`. It downloads about 32 GB, checks the files, installs a pinned PolyStrata release and makes Qwen4 the default. To go back: `llm-use qwen36max`.
+
 ## Models in the catalog
 
 | Model | Type | Good for |

@@ -1,2 +1,2 @@
 @echo off
-taskkill /IM llama-server.exe /F >nul 2>&1 && echo llm stopped || echo llm not running
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0stop-llm.ps1"
