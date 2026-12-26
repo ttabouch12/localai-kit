@@ -12,8 +12,7 @@ The user runs free local LLMs on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB
 | Role / profile | Model and engine | Measured | Use for |
 |---|---|---|---|
 | `main`, `agent`, `code`, `deep` / `qwen4` (default) | Qwen4 35B-A3B UD-IQ4_XS on PolyStrata | 46 tok/s writing, ~900 tok/s reading, 64K context, text only | Everything unless a row below fits better: code, agent jobs, files, notes |
-| `vision`, `long` / `qwen36max` | Qwen3.6 35B-A3B on llama.cpp | 28 tok/s writing, ~670 tok/s reading, 128K context, images | Screenshots, inputs over ~120K characters, `local_cache` |
-| `nemotron` / `nemotron-mtp` | Nemotron 3.5 Lightning on llama.cpp | ~31 tok/s, 64K context | Backup only |
+| `vision`, `long` / `qwen36max` | Qwen3.6 35B-A3B on llama.cpp | 28 tok/s writing, ~670 tok/s reading, 128K context, images | Screenshots, inputs over ~120K characters, `local_cache`, and the fallback if PolyStrata fails |
 | `pve` | gpt-oss-20b on the Proxmox box | ~8 tok/s, inputs up to ~9,000 characters, no agent jobs | Small side jobs that must not interrupt the main model |
 
 The gate (127.0.0.1:8089) starts, switches and stops the engines by itself. Requests with images go to Qwen3.6 automatically. Only one model fits at a time and a switch costs 20-45 s, so group jobs by model. After an idle stop the gate returns to the main model. Thinking is off for Qwen4 (set in its profile): with thinking on it used 21,562 tokens on one task without a single tool call.

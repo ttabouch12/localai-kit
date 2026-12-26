@@ -74,12 +74,12 @@ function route(model, body) {
   const all = profiles()
   const cur = cfg().alias
   const msgs = JSON.stringify((body && body.messages) || "")
-  const needsVision = /"type":"image_url"|"type":"input_image"/.test(msgs)
+  const needsVision = /"type":"(image_url|input_image|image)"/.test(msgs)
   if (model && all[model] && (!needsVision || all[model].p.vision)) return model
   if (needsVision) {
     const cands = Object.values(all).filter((x) => x.p.vision && x.p.mmproj && fs.existsSync(x.p.mmproj))
     if (cands.some((x) => x.p.alias === cur)) return cur
-    const pick = cands.find((x) => x.p.alias === "qwen3.6-35b-a3b") || cands[0]
+    const pick = cands.find((x) => x.p.alias === "qwen3.6-35b-a3b-max") || cands[0]
     if (pick) return pick.p.alias
   }
   if (all[cur] && model === "auto" && (starting || true) ) { /* sticky: keep what is loaded */ }

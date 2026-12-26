@@ -15,7 +15,7 @@ const GATE = process.env.LOCALAI_URL || 'http://127.0.0.1:8089'
 const PVE_URL = process.env.LOCALAI_PVE_URL || 'http://192.168.1.171:8091' // Proxmox LXC 210: gpt-oss-20b on CPU, ~8 tok/s gen, ~17 tok/s prompt, unloads itself when idle
 const LOG = path.join(ROOT, 'logs', 'mcp-usage.jsonl')
 const MAX_FILE_CHARS = 160000 // ~45K tokens: fits the 64K context with room to answer
-const VERSION = '1.3.0'
+const VERSION = '1.3.1'
 const REPLY_DEADLINE_S = Number(process.env.LOCALAI_DEADLINE_S || 110) // host gives up near 140 s
 const jobs = new Map() // id -> { name, started, done, text, isError }
 let jobSeq = 0
@@ -34,8 +34,8 @@ function clip(s, max) {
 }
 
 // ---------------------------------------------------------------- local model
-// main = Qwen4 on PolyStrata; vision/long = Qwen3.6 on llama.cpp (images, 128K context); nemotron = backup. Old arc/npu names map to main.
-const ROLES = { main: 'qwen4-35b-a3b', agent: 'qwen4-35b-a3b', code: 'qwen4-35b-a3b', deep: 'qwen4-35b-a3b', careful: 'qwen4-35b-a3b', fast: 'qwen4-35b-a3b', light: 'qwen4-35b-a3b', qwen4: 'qwen4-35b-a3b', arc: 'qwen4-35b-a3b', helper: 'qwen4-35b-a3b', npu: 'qwen4-35b-a3b', background: 'qwen4-35b-a3b', vision: 'qwen3.6-35b-a3b-max', long: 'qwen3.6-35b-a3b-max', qwen36: 'qwen3.6-35b-a3b-max', nemotron: 'nemotron-3.5-lightning', auto: 'auto', pve: 'pve', proxmox: 'pve' }
+// main = Qwen4 on PolyStrata; vision/long = Qwen3.6 on llama.cpp (images, 128K context, fallback). Old role names map to these two.
+const ROLES = { main: 'qwen4-35b-a3b', agent: 'qwen4-35b-a3b', code: 'qwen4-35b-a3b', deep: 'qwen4-35b-a3b', careful: 'qwen4-35b-a3b', fast: 'qwen4-35b-a3b', light: 'qwen4-35b-a3b', qwen4: 'qwen4-35b-a3b', arc: 'qwen4-35b-a3b', helper: 'qwen4-35b-a3b', npu: 'qwen4-35b-a3b', background: 'qwen4-35b-a3b', vision: 'qwen3.6-35b-a3b-max', long: 'qwen3.6-35b-a3b-max', qwen36: 'qwen3.6-35b-a3b-max', nemotron: 'qwen3.6-35b-a3b-max', auto: 'auto', pve: 'pve', proxmox: 'pve' }
 function pickModel(m, dflt) { const k = String(m || dflt || 'auto').toLowerCase(); return ROLES[k] || m }
 async function chat(messages, maxTokens = 2048, timeoutS = 600, model, opts = {}) {
   const c = cfg()
@@ -168,7 +168,7 @@ const TOOLS = [
         system: { type: 'string', description: 'Optional system prompt.' },
         mode: { type: 'string', description: 'Set "code" for writing or reviewing code: low randomness (temperature 0.2, top_p 0.9, no repeat penalty).' },
         temperature: { type: 'number', description: 'Override sampling temperature (0-1.5).' },
-        model: { type: 'string', description: 'Local model role: main/agent/code/deep = Qwen4 35B on PolyStrata (default, ~46 tok/s writing, ~900 tok/s reading, 64K context, text only; best coding results), vision/long = Qwen3.6 35B (images, 128K context, ~28 tok/s), nemotron = backup, pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s; SHORT inputs only, in parallel with a laptop job, never for agents), auto = whatever is loaded. Switching models costs ~20-40 s. Default: ask=auto, agent=main.' },
+        model: { type: 'string', description: 'Local model role: main/agent/code/deep = Qwen4 35B on PolyStrata (default, ~46 tok/s writing, ~900 tok/s reading, 64K context, text only; best coding results), vision/long = Qwen3.6 35B (images, 128K context, ~28 tok/s, fallback), pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s; SHORT inputs only, in parallel with a laptop job, never for agents), auto = whatever is loaded. Switching models costs ~20-40 s. Default: ask=auto, agent=main.' },
         max_tokens: { type: 'integer', description: 'Answer length limit (default 2048).' }
       },
       required: ['prompt']
@@ -200,7 +200,7 @@ const TOOLS = [
         min_bytes: { type: 'integer', description: 'Smallest acceptable size per deliverable (default 200). A stub below this reports TOO SMALL.' },
         check: { type: 'string', description: 'PowerShell command run in cwd AFTER the agent finishes, e.g. ".\\gradlew.bat assembleDebug -q", "node --check probe.js; node probe.js https://x", "npm test". Exit code 0 = CHECK PASS. Strongly recommended: it is the real verdict.' },
         cwd: { type: 'string', description: 'Working folder (default C:\\LocalAI\\workspace).' },
-        model: { type: 'string', description: 'Local model role: main/agent/code/deep = Qwen4 35B on PolyStrata (default, ~46 tok/s writing, ~900 tok/s reading, 64K context, text only; best coding results), vision/long = Qwen3.6 35B (images, 128K context, ~28 tok/s), nemotron = backup, pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s; SHORT inputs only, in parallel with a laptop job, never for agents), auto = whatever is loaded. Switching models costs ~20-40 s. Default: ask=auto, agent=main.' },
+        model: { type: 'string', description: 'Local model role: main/agent/code/deep = Qwen4 35B on PolyStrata (default, ~46 tok/s writing, ~900 tok/s reading, 64K context, text only; best coding results), vision/long = Qwen3.6 35B (images, 128K context, ~28 tok/s, fallback), pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s; SHORT inputs only, in parallel with a laptop job, never for agents), auto = whatever is loaded. Switching models costs ~20-40 s. Default: ask=auto, agent=main.' },
         timeout_s: { type: 'integer', description: 'Default 480, max 1200. Short is better: split big jobs.' },
         idle_s: { type: 'integer', description: 'Stop after this many seconds without a tool call (default 240, max 600). Use ~420 for jobs that write a long file in one go.' }
       },

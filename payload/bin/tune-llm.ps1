@@ -29,6 +29,7 @@ function Status([string]$t) {
   Write-Host -NoNewline ("`r" + $line.PadRight(110))
 }
 function Done([string]$t) { Status $t; Write-Host '' }
+if ((Get-Content 'C:\LocalAI\config\llm.json' -Raw | ConvertFrom-Json).engine -eq 'polystrata') { Write-Host 'The active model runs on PolyStrata, which tunes itself. Use: llm-use qwen36max, then tune-llm.'; exit 0 }
 function Stop-Llm { Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
 
 function Start-ForTest([int]$n, [int]$t, [string]$label) {

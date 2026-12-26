@@ -2,7 +2,7 @@
 // and answers the gate's status/model endpoints so the agent bridge can be tested against that engine.
 'use strict'
 const http = require('http'); const [lp, up] = process.argv.slice(2).map(Number)
-const ids = ['auto', 'qwen3.6-35b-a3b-max', 'nemotron-3.5-lightning', 'qwen4-35b-a3b']
+const ids = ['auto', 'qwen3.6-35b-a3b-max', 'qwen4-35b-a3b']
 http.createServer((q, s) => {
   const j = o => { s.writeHead(200, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)) }
   if (q.url === '/gate/status') return j({ modelUp: true, model: 'qwen3.6-35b-a3b-max', active: 0, idleSeconds: 0, idleMinutes: 30 })

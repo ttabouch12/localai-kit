@@ -1,7 +1,7 @@
 <#
   llm-use              list model profiles (* = active)
   llm-use <profile>    switch the default model for Pi, OpenWork and claude-local
-                       (stops llama-server; the gate loads the new model on the next request)
+                       (stops the model server; the gate loads the new model on the next request)
   llm-use <profile> -Start   switch and load it now
 #>
 param([string]$Name, [switch]$Start)
