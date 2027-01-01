@@ -1,6 +1,6 @@
 # npu-test.ps1 -Dir <model folder> -Label <x> [-Mode think|steps] [-Plugin <OpenVINO json>] : loads one OpenVINO model on the Intel NPU (port 8100), runs npu-bench.js, prints start time and RAM.
 param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string]$Label, [string]$Mode = '', [string]$Plugin = '')
-$root = 'C:\LocalAI'; $d = "$root\ovms\ovms"; & "$root\bin\npu.ps1" stop; Start-Sleep 2
+$root = Split-Path $PSScriptRoot -Parent; $d = "$root\ovms\ovms"; & "$root\bin\npu.ps1" stop; Start-Sleep 2
 $oldPath = $env:PATH; $oldHome = $env:PYTHONHOME; $env:PATH = "$d;$d\python;$env:PATH"; if (Test-Path "$d\python") { $env:PYTHONHOME = "$d\python" }
 $env:NB_MODE = $Mode; $x = @(); if ($Plugin) { $x = '--plugin_config', ('"' + $Plugin.Replace('"', '\"') + '"') }
 $free0 = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; $sw = [Diagnostics.Stopwatch]::StartNew()

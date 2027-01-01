@@ -21,7 +21,7 @@ const cfg = () => rj(LLM)
 let c = cfg()
 const PORT = c.port || 8089
 const UP = c.serverPort || 8090
-const AGENT_DEFAULT = "qwen4-35b-a3b"   // main model; the gate returns to it after an idle stop (fallback: active/first profile)
+const AGENT_DEFAULT = c.mainModel || c.alias   // main model; the gate returns to it after an idle stop
 const idleMs = () => { try { c = cfg() } catch {} ; return (c.idleMinutes ?? 30) * 60000 }
 const LOG = path.join(ROOT, "logs", "llm-gate.log")
 const log = (m) => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${m}\r\n`) } catch {} }
@@ -95,7 +95,7 @@ function route(model, body) {
   if (needsVision) {
     const cands = Object.values(all).filter((x) => x.p.vision && x.p.mmproj && fs.existsSync(x.p.mmproj))
     if (cands.some((x) => x.p.alias === cur)) return cur
-    const pick = cands.find((x) => x.p.alias === "qwen3.6-35b-a3b-max") || cands[0]
+    const pick = cands.find((x) => x.p.alias === AGENT_DEFAULT) || cands[0]
     if (pick) return pick.p.alias
   }
   if (all[cur] && model === "auto" && (starting || true) ) { /* sticky: keep what is loaded */ }
@@ -209,14 +209,14 @@ function ollamaChat(body, gen, res) {
 }
 const oServer = http.createServer(async (req, res) => {
   const p = (req.url || "/").split("?")[0], all = profiles()
-  const info = (id) => ({ name: id, model: id, modified_at: "2026-12-26T00:00:00Z", size: 32000000000, digest: id, details: { format: "gguf", family: "qwen4", families: ["qwen4"], parameter_size: "35B", quantization_level: "IQ4_XS" } })
+  const info = (id) => ({ name: id, model: id, modified_at: "2026-12-26T00:00:00Z", size: 8000000000, digest: id, details: { format: "gguf", family: "local", families: ["local"], parameter_size: "", quantization_level: "" } })
   if (p.startsWith("/v1/")) return handler(req, res)
   if (p === "/" ) { res.writeHead(200, { "content-type": "text/plain" }); return res.end("Ollama is running") }
   if (p === "/api/version") return json(res, 200, { version: "0.13.0" })
   if (p === "/api/tags") return json(res, 200, { models: Object.keys(all).map(info) })
   if (p === "/api/ps") return json(res, 200, { models: (await isUp()) ? [info(cfg().alias)] : [] })
   const body = await readBody(req).then((b) => { try { return JSON.parse(b.toString("utf8") || "{}") } catch { return {} } })
-  if (p === "/api/show") { const pr = (all[body.model || body.name] || all[cfg().alias] || Object.values(all)[0]).p; return json(res, 200, { details: info(pr.alias).details, model_info: { "general.architecture": "qwen4", "qwen4.context_length": pr.ctx }, capabilities: ["completion", "tools", ...(pr.vision ? ["vision"] : [])] }) }
+  if (p === "/api/show") { const pr = (all[body.model || body.name] || all[cfg().alias] || Object.values(all)[0]).p; return json(res, 200, { details: info(pr.alias).details, model_info: { "general.architecture": "local", "local.context_length": pr.ctx }, capabilities: ["completion", "tools", ...(pr.vision ? ["vision"] : [])] }) }
   if (p === "/api/chat" || p === "/api/generate") return ollamaChat(body, p === "/api/generate", res)
   if (p === "/api/pull") return json(res, 200, { status: "success" })
   json(res, 404, { error: "not supported by the LocalAI gate" })

@@ -21,6 +21,8 @@ $script:LaiComponents = [ordered]@{
   gate      = 'Seamless mode: model starts on demand, sleeps when idle, starts at logon'
   noPrompts = 'Agent acts without asking permission (no approval prompts)'
   tune      = 'Benchmark and tune speed for this PC (5-10 min)'
+  npu       = 'Small helper model on the Intel NPU (about 3 GB, only if this PC has one)'
+  bridge    = 'Connect the Claude app and Claude Code to the local model, and write a skill for this PC'
   shortcuts = 'Desktop and Start menu shortcuts'
 }
 
@@ -29,6 +31,8 @@ function Get-LaiDefaultComponents([string]$Preset = 'full') {
   foreach ($k in $script:LaiComponents.Keys) { $c[$k] = $true }
   if ($Preset -eq 'minimal') { foreach ($k in 'openwork', 'opencode', 'desktop', 'docs7', 'office', 'docker', 'devtools') { $c[$k] = $false } }
   $c['docker'] = ($Preset -eq 'full') -and (Test-LaiCommand docker)
+  $c['noPrompts'] = $false   # the agents ask before they act, unless the user switches that off
+  $c['npu'] = ($Preset -eq 'full') -and [bool](Get-LaiNpu | Where-Object usable)
   return $c
 }
 
@@ -51,7 +55,9 @@ function Install-LaiPrereqs($plan) {
 
 # ---------------------------------------------------------------- engine
 function Install-LaiEngine($plan, $hw) {
-  $dir = Join-Path $plan.root 'llama.cpp'
+  $dir = Join-Path $plan.root 'llama.cpp'; $vf = Join-Path $dir 'VERSION.txt'
+  $want = @{ cuda = 'cuda'; vulkan = 'vulkan'; cpu = 'cpu' }[$hw.backend]
+  if ((Test-Path "$dir\llama-server.exe") -and (Test-Path $vf) -and (Get-Item $vf).LastWriteTime -gt (Get-Date).AddDays(-14) -and (Get-Content $vf -Raw) -match $want) { Write-LaiLog "llama.cpp ($want) is already installed and less than 2 weeks old" 'OK'; return $true }
   try {
     $rels = Invoke-RestMethod 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30' -Headers @{ 'User-Agent' = 'LocalAI-Kit' }
   } catch { Write-LaiLog "GitHub API failed: $($_.Exception.Message)" 'ERROR'; return $false }
@@ -70,7 +76,8 @@ function Install-LaiEngine($plan, $hw) {
     } elseif ($backend -eq 'vulkan') {
       $asset = $r.assets | Where-Object { $_.name -match '^llama-.*-bin-win-vulkan-x64\.zip$' } | Select-Object -First 1
     } else {
-      $asset = $r.assets | Where-Object { $_.name -match '^llama-.*-bin-win-cpu-x64\.zip$' } | Select-Object -First 1
+      $arch = 'x64'; if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { $arch = 'arm64' }
+      $asset = $r.assets | Where-Object { $_.name -match "^llama-.*-bin-win-cpu-$arch\.zip$" } | Select-Object -First 1
     }
     if ($asset) { $rel = $r; break }
   }
@@ -97,25 +104,25 @@ function Install-LaiEngine($plan, $hw) {
 
 # ---------------------------------------------------------------- model
 function Install-LaiModel($plan) {
-  $mdir = Join-Path $plan.root 'models'
-  $dest = Join-Path $mdir $plan.file
-  $base = "https://huggingface.co/$($plan.repo)/resolve/main"
-  if ((Test-Path $dest) -and -not (Test-Path "$dest.part") -and (Get-Item $dest).Length -gt 500MB) { Write-LaiLog "Model already downloaded: $($plan.file)" 'OK' }
-  else {
-    Write-LaiLog "Downloading $($plan.file) (~$($plan.sizeGB) GB, resumable) ..."
-    New-Item -ItemType Directory -Force -Path $mdir | Out-Null
-    New-Item -ItemType File -Force -Path "$dest.part" | Out-Null
-    if (Get-LaiDownload "$base/$($plan.file)" $dest -Resume) { Remove-Item "$dest.part" -Force; Write-LaiLog 'Model downloaded' 'OK' }
-    else { Write-LaiLog 'Model download stopped. Run the installer again to resume.' 'ERROR'; return $false }
+  $base = "https://huggingface.co/$($plan.repo)/resolve/main"; $files = @($plan.files); if (-not $files) { $files = @($plan.file) }
+  $dir = Split-Path (Get-LaiModelPath ([pscustomobject]@{ id = $plan.modelId; file = $plan.file }) $plan.root)
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  for ($i = 0; $i -lt $files.Count; $i++) {
+    $dest = Join-Path $dir (Split-Path $files[$i] -Leaf); $sha = $null; if ($plan.sha256 -and $plan.sha256.Count -gt $i) { $sha = $plan.sha256[$i] }
+    if (Test-Path "$dest.ok") { Write-LaiLog "Already downloaded: $(Split-Path $dest -Leaf)" 'OK'; continue }
+    Write-LaiLog "Downloading $(Split-Path $dest -Leaf) (part $($i + 1) of $($files.Count), $($plan.sizeGB) GB in total, can be resumed) ..."
+    if (-not (Get-LaiDownload "$base/$($files[$i])" $dest -Resume)) { Write-LaiLog 'Download stopped. Run the kit again to continue it.' 'ERROR'; return $false }
+    if ($sha) {
+      Write-LaiLog 'Checking the file ...'
+      if ((Get-FileHash $dest -Algorithm SHA256).Hash -ne $sha) { Remove-Item $dest -Force; Write-LaiLog 'The file is damaged or was changed by its maker after our list was made. It was deleted; run the kit again.' 'ERROR'; return $false }
+    }
+    Save-LaiText "$dest.ok" "$sha"
   }
   if ($plan.vision -and $plan.mmproj) {
-    $mp = Join-Path $mdir ("$($plan.modelId)-" + $plan.mmproj)
-    if (-not (Test-Path $mp)) {
-      Write-LaiLog 'Downloading vision projector ...'
-      if (-not (Get-LaiDownload "$base/$($plan.mmproj)" $mp -Resume)) { Write-LaiLog 'Vision projector download failed; vision will be off.' 'WARN' }
-    }
+    $mp = Join-Path $plan.root ("models\$($plan.modelId)-" + $plan.mmproj)
+    if (-not (Test-Path "$mp.ok")) { if (Get-LaiDownload "$base/$($plan.mmproj)" $mp -Resume) { Save-LaiText "$mp.ok" '' } else { Remove-Item $mp -Force -ErrorAction SilentlyContinue; Write-LaiLog 'The image part could not be downloaded; images are off.' 'WARN' } }
   }
-  return $true
+  Write-LaiLog 'Model ready' 'OK'; return $true
 }
 
 # ---------------------------------------------------------------- payload + config
@@ -148,30 +155,37 @@ function Copy-LaiPayload($plan, $hw) {
 }
 
 function Write-LaiModelConfig($plan, $hw) {
+  if ($plan.engine -eq 'polystrata') { Copy-Item (Join-Path $plan.root 'config\profiles\qwen4.json') (Join-Path $plan.root 'config\llm.json') -Force; return $true }   # its setup script wrote the profile
   $cfgPath = Join-Path $plan.root 'config\llm.json'
   $mmPath = ''
   if ($plan.mmproj) { $mmPath = (Join-Path $plan.root ("models\$($plan.modelId)-" + $plan.mmproj)) -replace '\\', '/' }
-  $gpuLayers = 99; if ($hw.backend -eq 'cpu') { $gpuLayers = 0 }
+  $gpuLayers = 'auto'; if ($hw.backend -eq 'cpu' -or $plan.mode -eq 'CPU only') { $gpuLayers = '0' }
   $cfg = [ordered]@{
     server = ((Join-Path $plan.root 'llama.cpp\llama-server.exe') -replace '\\', '/')
-    model = ((Join-Path $plan.root "models\$($plan.file)") -replace '\\', '/')
+    model = ((Get-LaiModelPath ([pscustomobject]@{ id = $plan.modelId; file = $plan.file }) $plan.root) -replace '\\', '/')
     mmproj = $mmPath; alias = $plan.modelId; name = $plan.modelName
-    moe = ($plan.type -eq 'moe'); gpuLayers = $gpuLayers
+    moe = $false; gpuLayers = $gpuLayers   # the engine splits the model between GPU and RAM by itself
     port = 8089; serverPort = 8090; idleMinutes = 30
-    ctx = [int]$plan.ctx; ncmoe = 99; threads = [int]$hw.threads; batchThreads = [int]$hw.logical; ubatch = 2048
+    ctx = [int]$plan.ctx; threads = [int]$hw.threads; batchThreads = [int]$hw.logical; ubatch = $(if ($hw.backend -eq 'cpu' -or $hw.vramGB -lt 6) { 512 } else { 2048 }); loadMode = 'mmap'
     vision = [bool]($plan.vision -and $plan.mmproj); sampling = $plan.sampling; extraArgs = $plan.extraArgs; fallbackArgs = $plan.fallbackArgs; reasoning = [bool]$plan.reasoning; tuned = $false
     profile = $plan.modelId
   }
   if (-not $plan.components.gate) { $cfg.serverPort = 8089 }
-  if (Test-Path $cfgPath) {
+  if ($plan.reasoning) { $cfg.shortAnswer = [ordered]@{ chat_template_kwargs = [ordered]@{ enable_thinking = $false } } }
+  if ($plan.settings) {   # measured on this PC
+    $cfg.threads = [int]$plan.settings.threads; $cfg.ubatch = [int]$plan.settings.ubatch; $cfg.tuned = $true
+    if ($plan.settings.fitTarget) { $cfg.extraArgs = "$($cfg.extraArgs) --fit-target $($plan.settings.fitTarget)".Trim() }
+    if ($plan.settings.body) { $cfg.requestForce = $plan.settings.body }
+  }
+  if ((Test-Path $cfgPath) -and -not $plan.settings) {
     $old = Get-Content $cfgPath -Raw | ConvertFrom-Json
-    if ($old.model -eq $cfg.model -and $old.tuned) { foreach ($k in 'ncmoe', 'threads', 'ubatch', 'tuned') { $cfg[$k] = $old.$k } }
+    if ($old.model -eq $cfg.model -and $old.tuned) { foreach ($k in 'threads', 'ubatch', 'tuned', 'extraArgs', 'requestForce') { if ($null -ne $old.$k) { $cfg[$k] = $old.$k } } }
     if ($null -ne $old.idleMinutes) { $cfg.idleMinutes = $old.idleMinutes }
   }
-  Save-LaiText $cfgPath ($cfg | ConvertTo-Json)
+  Save-LaiText $cfgPath ($cfg | ConvertTo-Json -Depth 8)
   $profDir = Join-Path $plan.root 'config\profiles'
   New-Item -ItemType Directory -Force -Path $profDir | Out-Null
-  Save-LaiText (Join-Path $profDir "$($plan.modelId).json") ($cfg | ConvertTo-Json)
+  Save-LaiText (Join-Path $profDir "$($plan.modelId).json") ($cfg | ConvertTo-Json -Depth 8)
   Write-LaiLog "Model config written (moe=$($cfg.moe), vision=$($cfg.vision), ctx=$($cfg.ctx))" 'OK'
   return $true
 }
@@ -373,12 +387,13 @@ function Install-LaiGate($plan) {
 }
 
 # ---------------------------------------------------------------- tune
-function Invoke-LaiTune($plan) {
-  Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force
-  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $plan.root 'bin\tune-llm.ps1') 2>&1 | ForEach-Object { $l = "$_"; if ($l -match 'Saved:|does not fit|tok/s|No setting|Pass') { Write-LaiLog ("  " + ($l -replace '^\s*\[run[^\]]*\]\s*', '')) } }
-  $c = Get-Content (Join-Path $plan.root 'config\llm.json') -Raw | ConvertFrom-Json
-  if ($c.tuned) { Write-LaiLog 'Speed tuned' 'OK'; return $true }
-  Write-LaiLog 'Tuning did not finish; the defaults will still work. Run tune-llm later.' 'WARN'; return $false
+function Invoke-LaiTune($plan, $hw) {
+  if ($plan.engine -eq 'polystrata') { return $true }
+  $r = [pscustomobject]@{ id = $plan.modelId; name = $plan.modelName; quant = $plan.quant; file = $plan.file; sizeGB = $plan.sizeGB; engine = 'llama.cpp'; mode = $plan.mode; ctx = [int]$plan.ctx; sampling = $plan.sampling; reasoning = $false }
+  $set = Get-LaiDefaultSettings $r $hw; $url = Start-LaiTestServer $r $hw $plan.root $set; if (-not $url) { return $false }
+  $t = Invoke-LaiBench $r $plan.root $url 'speed' $null -SpeedOnly; Stop-LaiTestServer; if (-not $t) { return $false }
+  $b = Optimize-LaiModel ([pscustomobject]@{ rec = $r; test = $t; settings = $set; score = 0 }) $hw $plan.root 'balanced'
+  $plan.settings = $b.settings; $plan.bench = $t; return (Write-LaiModelConfig $plan $hw)
 }
 
 # ---------------------------------------------------------------- shortcuts
@@ -405,7 +420,7 @@ function Copy-LaiKitSelf($plan) {
   $dst = Join-Path $plan.root 'kit'
   if ((Resolve-Path $script:LaiKitRoot).Path -eq (Resolve-Path $dst -ErrorAction SilentlyContinue).Path) { return }
   New-Item -ItemType Directory -Force -Path $dst | Out-Null
-  foreach ($i in 'LocalAIKit.ps1', 'models.json', 'src', 'payload', 'README.md') { $p = Join-Path $script:LaiKitRoot $i; if (Test-Path $p) { Copy-Item $p $dst -Recurse -Force } }
+  foreach ($i in 'LocalAIKit.ps1', 'install.ps1', 'models.json', 'src', 'payload', 'README.md') { $p = Join-Path $script:LaiKitRoot $i; if (Test-Path $p) { Copy-Item $p $dst -Recurse -Force } }
 }
 
 # ---------------------------------------------------------------- orchestrator
@@ -424,8 +439,10 @@ function Invoke-LaiInstall($plan, $hw) {
   if ($c.openwork) { $steps.Add(@{ t = 'OpenWork desktop app'; f = { Install-LaiOpenWork $plan } }) }
   $steps.Add(@{ t = 'Agent configs (OpenWork / OpenCode)'; f = { Write-LaiOpenCodeConfig $plan } })
   if ($c.docker) { $steps.Add(@{ t = 'Docker Desktop + WSL2'; f = { Install-LaiDocker $plan } }) }
-  if ($c.tune -and $c.engine -and $c.model) { $steps.Add(@{ t = 'Tune speed for this PC'; f = { Invoke-LaiTune $plan } }) }
+  if ($c.tune -and $c.engine -and $c.model) { $steps.Add(@{ t = 'Tune speed for this PC'; f = { Invoke-LaiTune $plan $hw } }) }
+  if ($c.npu) { $steps.Add(@{ t = 'NPU helper model'; f = { Install-LaiNpu $plan $hw } }) }
   if ($c.gate) { $steps.Add(@{ t = 'Seamless mode (on-demand model)'; f = { Install-LaiGate $plan } }) }
+  if ($c.bridge) { $steps.Add(@{ t = 'Claude connection and skill'; f = { Install-LaiBridge $plan $hw } }) }
   $steps.Add(@{ t = 'Shortcuts'; f = { Copy-LaiKitSelf $plan; if ($c.shortcuts) { New-LaiShortcuts $plan } else { $true } } })
 
   $i = 0; $failed = @()
@@ -449,11 +466,12 @@ function New-LaiPlan($rec, $components, [string]$Root) {
     root = $Root; modelId = $rec.id; modelName = $rec.name; quant = $rec.quant; file = $rec.file; sizeGB = $rec.sizeGB
     repo = $rec.repo; mmproj = $rec.mmproj; vision = [bool]$rec.vision; type = $rec.type; ctx = [int]$rec.ctx; sampling = $rec.sampling
     extraArgs = [string]$rec.extraArgs; fallbackArgs = [string]$rec.fallbackArgs; reasoning = ($null -eq $rec.reasoning -or [bool]$rec.reasoning)
-    components = $components
+    files = @($rec.files); sha256 = @($rec.sha256); engine = [string]$rec.engine; mode = [string]$rec.mode; estTps = $rec.estTps
+    settings = $null; bench = $null; results = $null; components = $components
   }
 }
 
-function Uninstall-Lai([string]$Root) {
+function Uninstall-Lai([string]$Root, [switch]$KeepFiles) {
   Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force
   Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*llm-gate.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
   Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*telegram-bridge.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
@@ -464,6 +482,9 @@ function Uninstall-Lai([string]$Root) {
   $p = [Environment]::GetEnvironmentVariable('Path', 'User')
   if ($p) { [Environment]::SetEnvironmentVariable('Path', (($p -split ';') | Where-Object { $_ -and $_ -ne (Join-Path $Root 'bin') }) -join ';', 'User'); 'Removed PATH entry' }
   [Environment]::SetEnvironmentVariable('LOCALAI_ROOT', $null, 'User')
-  if ((Test-Path $Root) -and ($Root.Length -gt 3)) { Remove-Item $Root -Recurse -Force -ErrorAction SilentlyContinue; "Deleted $Root" }
+  foreach ($f in @("$env:APPDATA\Claude\claude_desktop_config.json") + @(Get-ChildItem "$env:LOCALAPPDATA\Packages" -Directory -Filter 'Claude_*' -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'LocalCache\Roaming\Claude\claude_desktop_config.json' })) {
+    if (Test-Path $f) { $j = Get-Content $f -Raw | ConvertFrom-Json; if ($j.mcpServers.localai) { $j.mcpServers.PSObject.Properties.Remove('localai'); Save-LaiText $f ($j | ConvertTo-Json -Depth 30); 'Removed the Claude app connection' } }
+  }
+  if (-not $KeepFiles -and (Test-Path $Root) -and ($Root.Length -gt 3)) { Remove-Item $Root -Recurse -Force -ErrorAction SilentlyContinue; "Deleted $Root" }
   'Done. Apps installed with winget are kept (remove them in Settings > Apps if you want).'
 }

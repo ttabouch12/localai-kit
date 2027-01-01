@@ -12,10 +12,11 @@ const { spawn, execSync } = require('child_process')
 
 const ROOT = path.resolve(__dirname, '..')
 const GATE = process.env.LOCALAI_URL || 'http://127.0.0.1:8089'
-const PVE_URL = process.env.LOCALAI_PVE_URL || 'http://192.168.1.171:8091' // Proxmox LXC 210: gpt-oss-20b on CPU, ~8 tok/s gen, ~17 tok/s prompt, unloads itself when idle
+let BC = {}; try { BC = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'bridge.json'), 'utf8').replace(/^\uFEFF/, '')) } catch {}
+const PVE_URL = process.env.LOCALAI_PVE_URL || BC.secondUrl || '' // optional second model server in your network (config\bridge.json: { "secondUrl": "http://<ip>:8091" }), model name "pve"
 const LOG = path.join(ROOT, 'logs', 'mcp-usage.jsonl')
-const MAX_FILE_CHARS = 200000 // up to ~105K tokens: fits the 128K context with room to answer
-const VERSION = '1.6.0'
+const MAX_FILE_CHARS = Math.min(200000, Math.round((+cfg().ctx || 131072) * 1.5)) // fits the context of the model with room to answer
+const VERSION = '1.7.0'
 const REPLY_DEADLINE_S = Number(process.env.LOCALAI_DEADLINE_S || 110) // host gives up near 140 s
 const jobs = new Map() // id -> { name, started, done, text, isError }
 let jobSeq = 0
@@ -34,8 +35,10 @@ function clip(s, max) {
 }
 
 // ---------------------------------------------------------------- local model
-// One main model for everything (Qwen4: text, images, 128K context). npu = small helper on the AI Boost chip, pve = Proxmox box.
-const Q4 = 'qwen4-35b-a3b'
+// One main model for everything (the active profile). npu = small helper on the Intel AI Boost chip, pve = optional second server.
+const Q4 = cfg().alias || 'auto'
+const HAS_NPU = fs.existsSync(path.join(ROOT, 'models', 'Qwen3-4B-NPU', 'openvino_model.bin'))
+const MODELS = `main = ${cfg().name || Q4} (default for everything)${HAS_NPU ? ', npu = Qwen3 4B on the Intel AI Boost chip (~10 tok/s, inputs under ~9,000 characters; only simple side jobs such as titles, short summaries and classification; no logic, no agent jobs)' : ''}${PVE_URL ? ', pve = the second model server (slow, short inputs, no agent jobs)' : ''}`
 const ROLES = { main: Q4, agent: Q4, code: Q4, deep: Q4, careful: Q4, fast: Q4, light: Q4, vision: Q4, long: Q4, qwen4: Q4, auto: 'auto', npu: 'npu', helper: 'npu', background: 'npu', pve: 'pve', proxmox: 'pve' }
 const remoteModel = m => ['pve', 'npu'].includes(pickModel(m, 'auto'))
 function pickModel(m, dflt) { const k = String(m || dflt || 'auto').toLowerCase(); return ROLES[k] || m }
@@ -43,6 +46,7 @@ async function chat(messages, maxTokens = 2048, timeoutS = 600, model, opts = {}
   const c = cfg()
   const t0 = Date.now()
   const remote = model === 'pve'
+  if (remote && !PVE_URL) throw new Error('no second model server is set up (config\\bridge.json, key secondUrl)')
   const r = await fetch(`${remote ? PVE_URL : GATE}/v1/chat/completions`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ model: model || c.alias || 'local', messages, max_tokens: maxTokens, stream: false, ...opts }),
@@ -201,7 +205,7 @@ const TOOLS = [
         system: { type: 'string', description: 'Optional system prompt.' },
         mode: { type: 'string', description: 'Set "code" for writing or reviewing code: low randomness (temperature 0.2, top_p 0.9, no repeat penalty).' },
         temperature: { type: 'number', description: 'Override sampling temperature (0-1.5).' },
-        model: { type: 'string', description: 'Local model role: main = Qwen4 35B (default for everything: text, code, images, inputs up to ~110K tokens; ~40-60 tok/s), npu = Qwen3 4B on the Intel AI Boost chip (~10 tok/s, inputs under ~9,000 characters; only simple side jobs such as titles, short summaries and classification while the main model is busy; weak at logic and translation; no agent jobs), pve = gpt-oss-20b on the Proxmox box (~8 tok/s, short inputs). Default: ask=auto, agent=main.' },
+        model: { type: 'string', description: `Local model: ${MODELS}. Leave it out for the main model.` },
         max_tokens: { type: 'integer', description: 'Limit for the visible answer (default 3000). Room for the model to think is added on top.' },
         effort: { type: 'string', enum: ['low', 'high'], description: 'How hard the model thinks. high = default (30/30 on the quality test, ~9 s per answer). low = about a third faster, for simple lookups only (27/30), without the code tool.' },
         tools: { type: 'boolean', description: 'Default true: the main model may run small sandboxed JavaScript programs while it answers (23/24 instead of 21/24 on hard questions, and faster). false switches that off.' }
@@ -235,7 +239,7 @@ const TOOLS = [
         min_bytes: { type: 'integer', description: 'Smallest acceptable size per deliverable (default 200). A stub below this reports TOO SMALL.' },
         check: { type: 'string', description: 'PowerShell command run in cwd AFTER the agent finishes, e.g. ".\\gradlew.bat assembleDebug -q", "node --check probe.js; node probe.js https://x", "npm test". Exit code 0 = CHECK PASS. Strongly recommended: it is the real verdict.' },
         cwd: { type: 'string', description: 'Working folder (default C:\\LocalAI\\workspace).' },
-        model: { type: 'string', description: 'Local model role: main = Qwen4 35B (default for everything: text, code, images, inputs up to ~110K tokens; ~40-60 tok/s), npu = Qwen3 4B on the Intel AI Boost chip (~10 tok/s, inputs under ~9,000 characters; only simple side jobs such as titles, short summaries and classification while the main model is busy; weak at logic and translation; no agent jobs), pve = gpt-oss-20b on the Proxmox box (~8 tok/s, short inputs). Default: ask=auto, agent=main.' },
+        model: { type: 'string', description: `Local model: ${MODELS}. Leave it out for the main model.` },
         timeout_s: { type: 'integer', description: 'Default 480, max 1200. Short is better: split big jobs.' },
         idle_s: { type: 'integer', description: 'Stop after this many seconds without a tool call (default 240, max 600). Use ~420 for jobs that write a long file in one go.' }
       },

@@ -4,7 +4,7 @@ You run fully on this laptop through llama.cpp (model in `C:\LocalAI\config\llm.
 Context is 64K tokens and prompt processing costs time: keep tool output small (use `Select-Object -First`, `head`, filters).
 
 ## Machine
-- Windows 11, Dell Precision 5490: Core Ultra 7 165H, 32 GB RAM, RTX 2000 Ada 8 GB (runs you), Intel Arc iGPU.
+- __MACHINE__
 - LocalAI root `C:\LocalAI`; helpers in `C:\LocalAI\bin` (on PATH); default workspace `C:\LocalAI\workspace`.
 - Installed: git, gh, node/npm, pwsh 7, adb, ssh/scp, telnet, docker, winget, curl, uv.
 

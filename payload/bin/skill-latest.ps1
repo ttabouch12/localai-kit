@@ -9,4 +9,6 @@ $text = & cmd /c "git -C `"$Repo`" show origin/main:skills/$Name/SKILL.md 2>nul"
 if (-not $text) { "ERROR: skills/$Name/SKILL.md not found in the repo"; exit 1 }
 "[$Name, $state, commit $(git -C $Repo log -1 --format='%h %cs' origin/main -- skills/$Name/SKILL.md)]"
 $text
+$priv = Join-Path (Split-Path $PSScriptRoot -Parent) 'config\skill-private.md'   # your own notes that must not be in a public repo
+if (Test-Path $priv) { ''; Get-Content $priv -Encoding UTF8 }
 '[END OF SKILL]'

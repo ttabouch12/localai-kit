@@ -50,13 +50,13 @@ if ($cfg.engine -eq 'polystrata') {
 }
 if (Get-Process strata-poly -ErrorAction SilentlyContinue) { & (Join-Path $PSScriptRoot 'stop-llm.ps1') | Out-Null }
 
-if (Get-Process llama-server -ErrorAction SilentlyContinue) {
+if (Get-CimInstance Win32_Process -Filter "Name='llama-server.exe'" | Where-Object { $_.CommandLine -notmatch '--port 8099' }) {
   if ($IfNotRunning) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) { if (Test-Up) { exit 0 }; Start-Sleep 2 }
     Write-Host 'llama-server is running but not healthy. Run llm-stop, then retry.'; exit 1
   }
-  Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+  & (Join-Path $PSScriptRoot 'stop-llm.ps1') | Out-Null; Start-Sleep 2
 }
 
 $isMoe = $true; if ($null -ne $cfg.moe) { $isMoe = [bool]$cfg.moe }
@@ -64,7 +64,7 @@ if ($NCpuMoe -lt 0) { $NCpuMoe = [int]$cfg.ncmoe }
 if ($Threads -lt 0) { $Threads = [int]$cfg.threads }
 if ($Ctx -lt 0) { $Ctx = [int]$cfg.ctx }
 if ($UBatch -lt 0) { $UBatch = [int]$cfg.ubatch }
-$gpuLayers = '99'; if ($cfg.gpuLayers) { $gpuLayers = "$($cfg.gpuLayers)" }
+$gpuLayers = '99'; if ($null -ne $cfg.gpuLayers -and "$($cfg.gpuLayers)" -ne '') { $gpuLayers = "$($cfg.gpuLayers)" }
 $bt = $Threads; if ($cfg.batchThreads) { $bt = [int]$cfg.batchThreads }
 $kv = 'q8_0'; if ($cfg.kv) { $kv = "$($cfg.kv)" }
 $loadMode = 'none'; if ($cfg.loadMode) { $loadMode = "$($cfg.loadMode)" }

@@ -1,7 +1,7 @@
 # Install PolyStrata (pinned release) and register Qwen4 as the main model of the LocalAI gate.
 # Needs: an NVIDIA RTX 20 or newer card with 8 GB, 32 GB RAM, about 40 GB free on C:, driver 580 or newer, git.
 # Pinned on purpose: on newer source code the installer adds about 5 GB of Visual Studio Build Tools by itself.
-param([string]$Tag = 'v0.2.20-poly.18', [string]$Root = 'C:\LocalAI')
+param([string]$Tag = 'v0.2.20-poly.18', [string]$Root = 'C:\LocalAI', [switch]$NoActivate)
 $ErrorActionPreference = 'Stop'
 $ps = "$Root\engines\PolyStrata"; $m = "$Root\models\Qwen4-35B-A3B-UD-IQ4_XS"; $t = "$ps\terminal"
 $url = 'https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ4_XS/'
@@ -40,5 +40,5 @@ Write-JsonFile "$ProfDir\qwen4.json" ([ordered]@{ profile = 'qwen4'; name = 'Qwe
   requestForce = [ordered]@{ chat_template_kwargs = [ordered]@{ reasoning_effort = 'high' }; temperature = 0.6; top_p = 0.95; top_k = 20; min_p = 0; presence_penalty = 0; frequency_penalty = 0 }
   shortAnswer = [ordered]@{ chat_template_kwargs = [ordered]@{ enable_thinking = $false }; temperature = 0.7; top_p = 0.8; top_k = 20; min_p = 0; presence_penalty = 0 } })
 # Optional small model for the Intel NPU: run setup-npu.ps1.
-Use-Profile 'qwen4'
+if ($NoActivate) { Copy-Item "$ProfDir\qwen4.json" "$Root\config\llm.json" -Force } else { Use-Profile 'qwen4' }
 'Qwen4 on PolyStrata is now the main model.'

@@ -38,7 +38,7 @@ function Invoke-LaiWinget([string]$Id, [string]$Command) {
 function Save-LaiText([string]$Path, [string]$Text) { New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null; [IO.File]::WriteAllText($Path, $Text, $script:LaiUtf8) }
 function Get-LaiDownload([string]$Url, [string]$Dest, [switch]$Resume) {
   New-Item -ItemType Directory -Force -Path (Split-Path $Dest) | Out-Null
-  $args2 = @('-L', '--fail', '--retry', '10', '--retry-delay', '5', '-o', $Dest)
+  $args2 = @('-L', '--fail', '--progress-bar', '--retry', '10', '--retry-delay', '5', '-o', $Dest)
   if ($Resume) { $args2 += @('-C', '-') }
   & curl.exe @args2 $Url
   return ($LASTEXITCODE -eq 0)

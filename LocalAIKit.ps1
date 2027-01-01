@@ -1,15 +1,15 @@
 <#
-  LocalAI Kit - scan your PC, pick the right local LLM, tune it, and install a full local AI agent
-  (OpenWork desktop app, Claude Code / OpenCode agents, browser + desktop control, search, office skills,
-  device tools, seamless on-demand model).
+  LocalAI Kit: scans your PC, finds and tests the best local AI for it, optimizes it, and sets up coding agents around it
+  (Claude Code, Pi, OpenCode, the OpenWork desktop app, browser and desktop control, and a skill for Claude or any other AI).
 
-  .\LocalAIKit.ps1              graphical interface (default)
-  .\LocalAIKit.ps1 -Cli         question-by-question in the terminal
-  .\LocalAIKit.ps1 -Auto        unattended: recommended model + everything
-  .\LocalAIKit.ps1 -Scan        only show hardware and model recommendations
-  .\LocalAIKit.ps1 -Preview     open the window without admin rights (look around, no install)
-  .\LocalAIKit.ps1 -Screenshots docs\screenshots   save PNGs of every tab (for the README)
-  -Root D:\LocalAI              install somewhere else
+  .\LocalAIKit.ps1                     menu
+  .\LocalAIKit.ps1 -Auto               everything without questions: test the best 3, optimize, install
+  .\LocalAIKit.ps1 -Scan               only show the hardware and the best models (no admin rights, changes nothing)
+  .\LocalAIKit.ps1 -Test [-Count 4] [-Models qwen4-35b-a3b,flint-v1.1]   only test and compare
+  .\LocalAIKit.ps1 -NoTest             set up the best estimate without testing
+  .\LocalAIKit.ps1 -Gui                window version
+  .\LocalAIKit.ps1 -Simulate "vram=24;ram=64;gpu=NVIDIA;npu=Intel;rambw=70"   show what another PC would get
+  -Use agent|general|fast   -Priority balanced|quality|speed   -Root D:\LocalAI
 #>
 param(
   [switch]$Cli,
@@ -17,14 +17,22 @@ param(
   [switch]$Scan,
   [switch]$Preview,
   [string]$Screenshots,
-  [string]$Root = 'C:\LocalAI',
+  [string]$Root,
+  [switch]$Gui,
+  [switch]$Test,
+  [switch]$NoTest,
+  [int]$Count = 3,
+  [string]$Models,
+  [string]$Simulate,
+  [ValidateSet('agent', 'general', 'fast')][string]$Use = 'agent',
+  [ValidateSet('balanced', 'quality', 'speed')][string]$Priority = 'balanced',
   [string]$RunPlan,
   [string]$LogFile
 )
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-foreach ($f in 'Common', 'Hardware', 'Recommend', 'Installer', 'Cli', 'Gui') { . (Join-Path $PSScriptRoot "src\$f.ps1") }
+foreach ($f in 'Common', 'Hardware', 'Scan', 'Recommend', 'Installer', 'Bench', 'Skill', 'Cli', 'Gui', 'Smart') { . (Join-Path $PSScriptRoot "src\$f.ps1") }
 
 function Show-LaiBanner {
   Write-Host ''
@@ -40,16 +48,17 @@ function Show-LaiBanner {
 if ($RunPlan) {
   Set-LaiLogFile $LogFile
   $plan = Get-Content $RunPlan -Raw | ConvertFrom-Json
-  $hw = Get-LaiHardware
+  $hw = Get-LaiFullScan -NoDiskTest
   Invoke-LaiInstall $plan $hw | Out-Null
   exit 0
 }
 
-if ($Scan) {
+if ($Scan -or $Simulate) {
   Show-LaiBanner
-  $hw = Get-LaiHardware
-  Write-Host (Format-LaiHardware $hw); Write-Host ''
-  Get-LaiRecommendations $hw 'agent' 'balanced' | Select-Object -First 5 | Format-Table name, quant, sizeGB, mode, estTps, score -AutoSize
+  $hw = Get-LaiFullScan -Simulate $Simulate
+  Write-Host (Format-LaiScan $hw); Write-Host ''
+  $recs = @(Get-LaiRecommendations $hw $Use $Priority)
+  if ($recs) { Show-LaiRecs $recs } else { Write-Host 'No model in the list fits this PC. It needs at least about 4 GB of RAM and 5 GB of free disk space.' -ForegroundColor Red }
   exit 0
 }
 
@@ -62,15 +71,13 @@ if ($Preview -or $Screenshots) {
 
 if (-not (Test-LaiAdmin)) {
   Write-Host 'LocalAI Kit needs administrator rights to install apps. Asking Windows ...' -ForegroundColor Yellow
-  $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Root', "`"$Root`"")
-  if ($Cli) { $a += '-Cli' }; if ($Auto) { $a += '-Auto' }
+  $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
+  foreach ($k in $PSBoundParameters.Keys) { $v = $PSBoundParameters[$k]; if ($v -is [switch]) { if ($v) { $a += "-$k" } } else { $a += "-$k", "`"$v`"" } }
   try { Start-Process powershell -Verb RunAs -ArgumentList $a } catch { Write-Host 'Cancelled. Run PowerShell as Administrator and try again.' -ForegroundColor Red }
   exit 0
 }
 
-if ($Cli -or $Auto) { Start-LaiCli -Auto:$Auto -Root $Root; exit 0 }
-try { Start-LaiGui }
-catch {
-  Write-Host "The window could not open ($($_.Exception.Message)). Switching to text mode." -ForegroundColor Yellow
-  Start-LaiCli -Root $Root
-}
+$list = @($Models -split '[,\s]+' | Where-Object { $_ })
+if ($Gui) { Start-LaiGui }
+elseif ($Auto -or $Test -or $NoTest) { Show-LaiBanner; Start-LaiSmart -Auto:$Auto -TestOnly:$Test -NoTest:$NoTest -Root $Root -Count $Count -Models $list }
+else { Show-LaiMenu $Root }

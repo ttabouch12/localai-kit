@@ -5,6 +5,7 @@ description: Use whenever the localai MCP tools (local_ask, local_shell, local_a
 
 # Local offload
 
+<!-- This is the setup of the repo owner's laptop. LocalAI Kit writes a skill with your own numbers to <install folder>\skill. -->
 The user runs free local LLMs on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB RAM, Intel NPU) behind the `localai` MCP server (`C:\LocalAI\bin\localai-mcp.js`). Its tools run on the user's Windows PC. Goal: spend as few Claude tokens as possible without lowering quality. You are the project manager: plan, write precise jobs, review. The local model produces the bulk text. Never pull big content into your own context when a local tool can digest it.
 
 ## Models (`model` argument, or `llm-use <profile>` in local_shell)
@@ -13,7 +14,7 @@ The user runs free local LLMs on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB
 |---|---|---|---|
 | `main` and every other role name (default) | Qwen4 35B-A3B UD-IQ4_XS on PolyStrata, thinking on | ~55-60 tok/s writing, ~1,300 tok/s reading, 128K context, reads images, can run small programs while it answers | Everything: code, agent jobs, screenshots, files up to ~200K characters |
 | `npu` | Qwen3 4B on the Intel AI Boost chip | ~10 tok/s, starts in ~10 s, inputs under ~9,000 characters | Titles, short summaries, classification, extraction while the main model is busy. 19 of 22 on a side-job test. Never hard logic (0 of 4 on the quality test), translation into Turkish or agent jobs |
-| `pve` | gpt-oss-20b on the Proxmox box | ~8 tok/s, inputs up to ~9,000 characters, no agent jobs | Small side jobs that must not interrupt the main model |
+| `pve` | gpt-oss-20b on a second machine in the network | ~8 tok/s, inputs up to ~9,000 characters, no agent jobs | Small side jobs that must not interrupt the main model |
 
 The gate (127.0.0.1:8089) starts and stops the engines by itself; it also answers on Ollama's address (127.0.0.1:11434), so apps with an Ollama setting work. The npu model runs beside the main one, starts on demand and stops after 10 idle minutes.
 
@@ -107,7 +108,6 @@ The PC keeps git clones under `C:\LocalAI\workspace\<repo>` (stale copies elsewh
 2. On the PC: `git pull`, then local jobs fill in files against your spec. `gradlew.bat ...` builds (30-60 s incremental) and `adb -s <serial> install -r` tests on real devices.
 3. Review the diff and CHECK result. Commit from wherever the files are, then pull on the other side before the next job (both sides edit the same branch).
 This skips the ~5 min GitHub CI round trip per build.
-Release signing on the PC: keystore under `C:\Users\Dell\Downloads\a56-gateway\keys`. Passwords come only from environment variables the user set; never ask for, print, log or commit them, and never copy the keystore into a repo.
 
 ## Android tricks that cost time before
 

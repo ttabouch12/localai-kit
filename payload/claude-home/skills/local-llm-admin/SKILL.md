@@ -9,9 +9,8 @@ All tools (Pi, OpenCode, OpenWork, claude-local, Telegram, the Claude bridge) ta
 
 | Profile | Model | Engine | Use |
 |---|---|---|---|
-| `qwen4` (default) | Qwen4 35B-A3B, 128K context, images, thinking on | PolyStrata | everything |
+| __MODEL_ID__ (default) | __MODEL_NAME__ | llama.cpp, or PolyStrata for Qwen4 on NVIDIA cards | everything |
 | model name `npu` | Qwen3 4B on the Intel NPU | OpenVINO (`bin\npu.ps1`) | small side jobs, starts on demand |
-| `qwen36max` (if installed) | Qwen3.6 35B-A3B | llama.cpp | fallback only |
 
 Important: you run on this server. Stopping or switching it ends your current reply. Tell the user to run these commands from a separate terminal.
 
@@ -19,17 +18,17 @@ Important: you run on this server. Stopping or switching it ends your current re
 - `llm-status`: gate, loaded model, RAM, VRAM
 - `llm-use`: list profiles; `llm-use <profile>`: change the default for every tool
 - `llm-stop`: stop the model server (it starts again on the next request)
-- `tune-llm`: llama.cpp profiles only
+- To tune or compare models again: open LocalAI Kit and choose "Test and compare models only"
 
 ## Files
-- Active profile: `C:\LocalAI\config\llm.json`; profiles: `C:\LocalAI\config\profiles\`
-- PolyStrata settings: `C:\LocalAI\config\polystrata-qwen4.json` (context, `--kv q8_0`, `--threads`, `--vram-reserve-mib`)
-- Logs: `C:\LocalAI\logs\llm-gate.log`, `polystrata.log`, `llama-server.log`
+- Active profile: `__ROOT__\config\llm.json`; profiles: `__ROOT__\config\profiles\`
+- Test results of this PC: `__ROOT__\results\summary.json`; PolyStrata settings, if used: `__ROOT__\config\polystrata-qwen4.json`
+- Logs: `__ROOT__\logs\llm-gate.log`, `polystrata.log`, `llama-server.log`
 
 ## Troubleshooting
 - Model does not start: read `polystrata.log`.
-- Slow: use AC power and "Best performance" mode; close Docker, WSL builds and browsers. Qwen4 needs about 12.5 GB of RAM and 6.5 GB of VRAM.
+- Slow: use AC power and "Best performance" mode; close Docker, WSL builds and browsers. The model needs about __MODEL_RAM__ GB of RAM and VRAM together.
 - Gate down: `Start-ScheduledTask 'LocalAI Gate'`.
-- Speed reference: 40-60 tok/s writing, 900 tok/s reading. About 20 tok/s means too little free RAM.
-- Poor answers: check that the profile `qwen4.json` still has `requestForce` with `reasoning_effort` high and temperature 0.6. Test with `bin\quality-bench.js`.
+- Speed reference: see `results\summary.json`. Much slower means too little free memory.
+- Poor answers: check that the profile still has its `requestForce` settings (thinking mode found by the tests).
 - Reinstall PolyStrata only from its pinned release tag (`setup-polystrata.ps1` in localai-kit): newer source code pulls in Visual Studio Build Tools.

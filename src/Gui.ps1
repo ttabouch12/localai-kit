@@ -277,7 +277,7 @@ function Start-LaiGui([string]$ScreenshotDir, [switch]$Preview) {
 
   $win.Add_ContentRendered({
       $ui.StatusBar.Text = 'Scanning hardware ...'
-      $state.hw = Get-LaiHardware
+      $state.hw = Get-LaiFullScan -NoDiskTest
       $ui.HwText.Text = Format-LaiHardware $state.hw
       if ($ScreenshotDir) { $ui.HwText.Text = $ui.HwText.Text.Replace($env:COMPUTERNAME, 'MY-PC') }
       & $recommend

@@ -1,270 +1,276 @@
 {
-  "_note": "Catalog used by the recommender. sizeGB = download size of the chosen quant (approx). quality: 1-10 for agentic/coding work. Files verified on Hugging Face, November 2026.",
-  "models": [
-    {
-      "id": "qwen3.8-27b",
-      "name": "Qwen3.8 27B",
-      "family": "Qwen",
-      "type": "dense",
-      "totalB": 27,
-      "activeB": 27,
-      "repo": "unsloth/Qwen3.8-27B-GGUF",
-      "mmproj": "mmproj-F16.gguf",
-      "vision": true,
-      "quants": [
-        {
-          "q": "UD-Q4_K_XL",
-          "file": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
-          "sizeGB": 17.5
-        },
-        {
-          "q": "UD-IQ4_XS",
-          "file": "Qwen3.8-27B-UD-IQ4_XS.gguf",
-          "sizeGB": 15.5
-        },
-        {
-          "q": "UD-Q3_K_XL",
-          "file": "Qwen3.8-27B-UD-Q3_K_XL.gguf",
-          "sizeGB": 13.6
-        }
-      ],
-      "quality": 10,
-      "uses": [
-        "agent",
-        "coding",
-        "general"
-      ],
-      "ctx": 131072,
-      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
-      "notes": "Strongest local agent/coding model. Needs ~20 GB VRAM to run fully on GPU (24 GB card)."
-    },
-    {
-      "id": "qwen3.6-27b",
-      "name": "Qwen3.6 27B",
-      "family": "Qwen",
-      "type": "dense",
-      "totalB": 27,
-      "activeB": 27,
-      "repo": "unsloth/Qwen3.6-27B-GGUF",
-      "mmproj": "mmproj-F16.gguf",
-      "vision": true,
-      "quants": [
-        {
-          "q": "UD-Q4_K_XL",
-          "file": "Qwen3.6-27B-UD-Q4_K_XL.gguf",
-          "sizeGB": 17.0
-        },
-        {
-          "q": "IQ4_XS",
-          "file": "Qwen3.6-27B-IQ4_XS.gguf",
-          "sizeGB": 15.4
-        }
-      ],
-      "quality": 9,
-      "uses": [
-        "agent",
-        "coding",
-        "general"
-      ],
-      "ctx": 131072,
-      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
-      "notes": "Excellent dense coder; Qwen3.8 27B is newer and preferred when it fits."
-    },
-    {
-      "id": "qwen3.6-35b-a3b",
-      "name": "Qwen3.6 35B-A3B",
-      "family": "Qwen",
-      "type": "moe",
-      "totalB": 35,
-      "activeB": 3,
-      "repo": "unsloth/Qwen3.6-35B-A3B-GGUF",
-      "mmproj": "mmproj-F16.gguf",
-      "vision": true,
-      "quants": [
-        {
-          "q": "UD-Q4_K_XL",
-          "file": "Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
-          "sizeGB": 22.4
-        },
-        {
-          "q": "UD-Q4_K_S",
-          "file": "Qwen3.6-35B-A3B-UD-Q4_K_S.gguf",
-          "sizeGB": 20.9
-        },
-        {
-          "q": "UD-IQ4_XS",
-          "file": "Qwen3.6-35B-A3B-UD-IQ4_XS.gguf",
-          "sizeGB": 17.7
-        }
-      ],
-      "quality": 8,
-      "uses": [
-        "agent",
-        "coding",
-        "general"
-      ],
-      "ctx": 65536,
-      "sampling": "--temp 0.7 --top-p 0.8 --top-k 20 --min-p 0.05 --presence-penalty 0.5 --repeat-penalty 1.05",
-      "notes": "MoE with 3B active: fast even when most weights live in system RAM. Best pick for 6-16 GB GPUs with 32 GB+ RAM. Runs with thinking off and anti-loop sampling: thinking caused tool-call loops in agents.",
-      "extraArgs": "--reasoning off",
-      "fallbackArgs": "--reasoning-budget 0",
-      "reasoning": false
-    },
-    {
-      "id": "gpt-oss-20b",
-      "name": "gpt-oss 20B",
-      "family": "OpenAI",
-      "type": "moe",
-      "totalB": 21,
-      "activeB": 3.6,
-      "repo": "ggml-org/gpt-oss-20b-GGUF",
-      "mmproj": null,
-      "vision": false,
-      "quants": [
-        {
-          "q": "MXFP4",
-          "file": "gpt-oss-20b-MXFP4.gguf",
-          "sizeGB": 12.1
-        }
-      ],
-      "quality": 7,
-      "uses": [
-        "agent",
-        "coding",
-        "general"
-      ],
-      "ctx": 131072,
-      "sampling": "--temp 1.0 --top-p 1.0 --top-k 0",
-      "notes": "Strong tool calling, fits a 16 GB GPU fully; with expert offload also fine on 8 GB + 16 GB RAM. No vision."
-    },
-    {
-      "id": "gemma-4-12b",
-      "name": "Gemma 4 12B",
-      "family": "Google",
-      "type": "dense",
-      "totalB": 12,
-      "activeB": 12,
-      "repo": "unsloth/gemma-4-12b-it-GGUF",
-      "mmproj": "mmproj-F16.gguf",
-      "vision": true,
-      "quants": [
-        {
-          "q": "Q4_K_M",
-          "file": "gemma-4-12b-it-Q4_K_M.gguf",
-          "sizeGB": 7.4
-        },
-        {
-          "q": "UD-Q4_K_XL",
-          "file": "gemma-4-12b-it-UD-Q4_K_XL.gguf",
-          "sizeGB": 7.6
-        }
-      ],
-      "quality": 6,
-      "uses": [
-        "general",
-        "coding"
-      ],
-      "ctx": 131072,
-      "sampling": "--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0",
-      "notes": "Good all-rounder for 10-12 GB GPUs. Google Gemma license."
-    },
-    {
-      "id": "ornith-1.5-9b",
-      "name": "Ornith 1.5 9B",
-      "family": "Qwen",
-      "type": "dense",
-      "totalB": 9,
-      "activeB": 9,
-      "repo": "ornith-ai/Ornith-1.5-9B-GGUF",
-      "mmproj": "mmproj-Ornith-1.5-9B-BF16.gguf",
-      "vision": true,
-      "quants": [
-        {
-          "q": "Q4_K_M",
-          "file": "Ornith-1.5-9B-Q4_K_M.gguf",
-          "sizeGB": 5.7
-        },
-        {
-          "q": "Q6_K",
-          "file": "Ornith-1.5-9B-Q6_K.gguf",
-          "sizeGB": 7.4
-        },
-        {
-          "q": "Q8_0",
-          "file": "Ornith-1.5-9B-Q8_0.gguf",
-          "sizeGB": 9.5
-        }
-      ],
-      "quality": 7,
-      "uses": [
-        "agent",
-        "coding",
-        "general"
-      ],
-      "ctx": 65536,
-      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.05 --presence-penalty 0.5 --repeat-penalty 1.05",
-      "extraArgs": "--reasoning-budget 4096 --no-reasoning-preserve",
-      "fallbackArgs": "",
-      "reasoning": true,
-      "notes": "Qwen3.5-9B tuned with agentic RL for tool use. Fits fully in 8 GB VRAM, so it is fast on small GPUs."
-    },
-    {
-      "id": "qwen3.5-9b",
-      "name": "Qwen3.5 9B",
-      "family": "Qwen",
-      "type": "dense",
-      "totalB": 9,
-      "activeB": 9,
-      "repo": "unsloth/Qwen3.5-9B-GGUF",
-      "mmproj": "mmproj-F16.gguf",
-      "vision": true,
-      "quants": [
-        {
-          "q": "UD-Q4_K_XL",
-          "file": "Qwen3.5-9B-UD-Q4_K_XL.gguf",
-          "sizeGB": 6.0
-        },
-        {
-          "q": "Q4_K_M",
-          "file": "Qwen3.5-9B-Q4_K_M.gguf",
-          "sizeGB": 5.7
-        }
-      ],
-      "quality": 5,
-      "uses": [
-        "general",
-        "coding",
-        "fast"
-      ],
-      "ctx": 131072,
-      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
-      "notes": "Fast small model for 8 GB GPUs or 16 GB RAM laptops."
-    },
-    {
-      "id": "qwen3.5-4b",
-      "name": "Qwen3.5 4B",
-      "family": "Qwen",
-      "type": "dense",
-      "totalB": 4,
-      "activeB": 4,
-      "repo": "unsloth/Qwen3.5-4B-GGUF",
-      "mmproj": "mmproj-F16.gguf",
-      "vision": true,
-      "quants": [
-        {
-          "q": "Q4_K_M",
-          "file": "Qwen3.5-4B-Q4_K_M.gguf",
-          "sizeGB": 2.7
-        }
-      ],
-      "quality": 3,
-      "uses": [
-        "general",
-        "fast"
-      ],
-      "ctx": 131072,
-      "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
-      "notes": "For weak hardware (no GPU, 8-16 GB RAM). Simple tasks only; not reliable as an autonomous agent."
-    }
-  ]
+ "_note": "score: how good the model is before testing (higher is better); the kit then tests the best candidates on your PC. tableGB: part of the file that can stay in RAM. Files and sizes are refreshed by tools/update-models.mjs.",
+ "updated": "2027-01-01",
+ "models": [
+  {
+   "id": "qwen3.5-0.8b",
+   "name": "Qwen3.5 0.8B",
+   "type": "dense",
+   "totalB": 0.8,
+   "activeB": 0.8,
+   "repo": "unsloth/Qwen3.5-0.8B-GGUF",
+   "score": 150,
+   "scoreSource": "estimate, not rated yet",
+   "vision": true,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Runs on anything. Chat and simple text jobs, no coding."
+  },
+  {
+   "id": "minicpm5-2b",
+   "name": "MiniCPM5 2B",
+   "type": "dense",
+   "totalB": 2.5,
+   "activeB": 2.5,
+   "repo": "openbmb/MiniCPM5-2B-GGUF",
+   "score": 221,
+   "scoreSource": "Artificial Analysis Progress Index v1, read 2027-01-01",
+   "vision": false,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Very small helper, short code snippets."
+  },
+  {
+   "id": "lfm3-1.7b",
+   "name": "LFM3 1.7B",
+   "type": "dense",
+   "totalB": 1.7,
+   "activeB": 1.7,
+   "repo": "LiquidAI/LFM3-1.7B-GGUF",
+   "score": 230,
+   "scoreSource": "Artificial Analysis Progress Index v1, read 2027-01-01",
+   "vision": false,
+   "sampling": "--temp 0.3 --min-p 0.15",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Best rated model under 2 GB."
+  },
+  {
+   "id": "nanbeige4.3-3b",
+   "name": "Nanbeige4.3 3B",
+   "type": "dense",
+   "totalB": 4.2,
+   "activeB": 4.2,
+   "repo": "Nanbeige/Nanbeige4.3-3B-GGUF",
+   "score": 281,
+   "scoreSource": "Artificial Analysis Progress Index v1, read 2027-01-01",
+   "vision": false,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Highest rated small model; thinks a lot before it answers."
+  },
+  {
+   "id": "qwen3.5-4b",
+   "name": "Qwen3.5 4B",
+   "type": "dense",
+   "totalB": 4.2,
+   "activeB": 4.2,
+   "repo": "unsloth/Qwen3.5-4B-GGUF",
+   "score": 205,
+   "scoreSource": "estimate, not rated yet",
+   "vision": true,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Small all-rounder with images."
+  },
+  {
+   "id": "lfm2.5-8b-a1b",
+   "name": "LFM2.5 8B-A1B",
+   "type": "moe",
+   "totalB": 8.5,
+   "activeB": 1.5,
+   "repo": "unsloth/LFM2.5-8B-A1B-GGUF",
+   "score": 215,
+   "scoreSource": "estimate, not rated yet",
+   "vision": false,
+   "sampling": "--temp 0.3 --min-p 0.15",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Very fast on the CPU."
+  },
+  {
+   "id": "k2-horizon-7b",
+   "name": "K2 Horizon 7B",
+   "type": "dense",
+   "totalB": 9,
+   "activeB": 9,
+   "repo": "IFM/K2-Horizon-7B-GGUF",
+   "score": 256,
+   "scoreSource": "Artificial Analysis Progress Index v1, read 2027-01-01",
+   "vision": false,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Good step up for 8 GB cards."
+  },
+  {
+   "id": "ornith-1.5-9b",
+   "name": "Ornith 1.5 9B",
+   "type": "dense",
+   "totalB": 9.2,
+   "activeB": 9.2,
+   "repo": "ornith-ai/Ornith-1.5-9B-GGUF",
+   "score": 250,
+   "scoreSource": "estimate, not rated yet",
+   "vision": true,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Coding model for 8 GB cards, with images."
+  },
+  {
+   "id": "gemma-4-12b",
+   "name": "Gemma 4 12B",
+   "type": "dense",
+   "totalB": 11.9,
+   "activeB": 11.9,
+   "repo": "unsloth/gemma-4-12B-it-qat-GGUF",
+   "score": 245,
+   "scoreSource": "estimate, not rated yet",
+   "vision": true,
+   "sampling": "--temp 1.0 --top-p 0.95 --top-k 64",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Writing and translation, with images."
+  },
+  {
+   "id": "minicpm5-15b",
+   "name": "MiniCPM5 15B-A2.5B",
+   "type": "moe",
+   "totalB": 15,
+   "activeB": 2.8,
+   "repo": "openbmb/MiniCPM5-15B-A2.5B-GGUF",
+   "score": 264,
+   "scoreSource": "Artificial Analysis Progress Index v1, read 2027-01-01",
+   "vision": false,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Fast on weak GPUs and on the CPU."
+  },
+  {
+   "id": "gpt-oss-20b",
+   "name": "gpt-oss 20B",
+   "type": "moe",
+   "totalB": 20.9,
+   "activeB": 3.6,
+   "repo": "ggml-org/gpt-oss-20b-GGUF",
+   "score": 225,
+   "scoreSource": "estimate, not rated yet",
+   "vision": false,
+   "sampling": "--temp 1.0 --top-p 1.0 --top-k 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Reliable tool calling."
+  },
+  {
+   "id": "qwen4-35b-a3b",
+   "name": "Qwen4 35B-A3B",
+   "type": "moe",
+   "totalB": 56.4,
+   "activeB": 3,
+   "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+   "score": 305,
+   "scoreSource": "Artificial Analysis Progress Index v1, read 2027-01-01",
+   "vision": true,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 12,
+   "notes": "Best model that still runs well on 8 to 16 GB cards, with images."
+  },
+  {
+   "id": "flint-v1.1",
+   "name": "Flint v1.1 40B-A2.5B",
+   "type": "moe",
+   "totalB": 39.8,
+   "activeB": 2.5,
+   "repo": "unsloth/flint-v1.1-GGUF",
+   "score": 275,
+   "scoreSource": "estimate, not rated yet",
+   "vision": false,
+   "sampling": "--temp 1.0 --top-p 0.95 --top-k 20",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Built for coding agents."
+  },
+  {
+   "id": "qwen3.8-27b",
+   "name": "Qwen3.8 27B",
+   "type": "dense",
+   "totalB": 27.3,
+   "activeB": 27.3,
+   "repo": "unsloth/Qwen3.8-27B-GGUF",
+   "score": 292,
+   "scoreSource": "estimate, not rated yet",
+   "vision": true,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Strong coder for 24 GB cards, with images."
+  },
+  {
+   "id": "muse-glimmer-1.5-30b",
+   "name": "Muse Glimmer 1.5 30B",
+   "type": "dense",
+   "totalB": 27.9,
+   "activeB": 27.9,
+   "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+   "score": 324,
+   "scoreSource": "Artificial Analysis Progress Index v1, read 2027-01-01",
+   "vision": true,
+   "sampling": "",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Highest rated model that fits a 24 GB card."
+  },
+  {
+   "id": "mistral-5-nano",
+   "name": "Mistral 5 Nano 95B-A7B",
+   "type": "moe",
+   "totalB": 95.2,
+   "activeB": 7,
+   "repo": "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+   "score": 324,
+   "scoreSource": "Artificial Analysis Progress Index v1, read 2027-01-01",
+   "vision": true,
+   "sampling": "",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "For 48 GB and more. Check its licence before commercial use."
+  },
+  {
+   "id": "nemotron-3.5-super-vl",
+   "name": "Nemotron 3.5 Super VL 120B",
+   "type": "moe",
+   "totalB": 120.7,
+   "activeB": 12,
+   "repo": "lmstudio-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF",
+   "score": 283,
+   "scoreSource": "Artificial Analysis Progress Index v1, read 2027-01-01",
+   "vision": true,
+   "sampling": "",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "For 96 GB class machines."
+  },
+  {
+   "id": "ornith-1.5-122b",
+   "name": "Ornith 1.5 122B",
+   "type": "moe",
+   "totalB": 124.6,
+   "activeB": 10,
+   "repo": "unsloth/Ornith-1.5-122B-GGUF",
+   "score": 290,
+   "scoreSource": "estimate, not rated yet",
+   "vision": true,
+   "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
+   "thinking": true,
+   "tableGB": 0,
+   "notes": "Large coding model for 64 to 96 GB."
+  }
+ ]
 }
