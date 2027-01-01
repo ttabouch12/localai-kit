@@ -15,7 +15,141 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Runs on anything. Chat and simple text jobs, no coding."
+   "notes": "Runs on anything. Chat and simple text jobs, no coding.",
+   "quants": [
+    {
+     "q": "IQ2_M",
+     "sizeGB": 0.3,
+     "files": [
+      "Qwen3.5-0.8B-UD-IQ2_M.gguf"
+     ],
+     "sha256": [
+      "e31519c0ffb8e5bec09f34d7783731c39f9eaee13c0ec5a0f14b191761bb5134"
+     ]
+    },
+    {
+     "q": "IQ3_XXS",
+     "sizeGB": 0.4,
+     "files": [
+      "Qwen3.5-0.8B-UD-IQ3_XXS.gguf"
+     ],
+     "sha256": [
+      "3dc1f2217751ca270d41f6fc3084160c386465fe09bf4596576dccd7a4565b8a"
+     ]
+    },
+    {
+     "q": "Q2_K_XL",
+     "sizeGB": 0.4,
+     "files": [
+      "Qwen3.5-0.8B-UD-Q2_K_XL.gguf"
+     ],
+     "sha256": [
+      "8d992fef3b0bd269eb4ef2ed492b2b02f9027a055d6a764b700f4092593c9909"
+     ]
+    },
+    {
+     "q": "IQ4_XS",
+     "sizeGB": 0.5,
+     "files": [
+      "Qwen3.5-0.8B-IQ4_XS.gguf"
+     ],
+     "sha256": [
+      "619917ae92f61eb6515a7070e944a0a7c2b198a2cf6536386f475485188a36ff"
+     ]
+    },
+    {
+     "q": "Q4_0",
+     "sizeGB": 0.5,
+     "files": [
+      "Qwen3.5-0.8B-Q4_0.gguf"
+     ],
+     "sha256": [
+      "444406ddd926550c724ec18d5120a9d40ded44908a063b0e66e9a7e5464c652c"
+     ]
+    },
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 0.5,
+     "files": [
+      "Qwen3.5-0.8B-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517"
+     ]
+    },
+    {
+     "q": "Q5_K_M",
+     "sizeGB": 0.5,
+     "files": [
+      "Qwen3.5-0.8B-Q5_K_M.gguf"
+     ],
+     "sha256": [
+      "c3ef5827b322c4be08a3a26ce424460d8b37daf593356c2cc1f4e40a7ab0581b"
+     ]
+    },
+    {
+     "q": "Q3_K_XL",
+     "sizeGB": 0.5,
+     "files": [
+      "Qwen3.5-0.8B-UD-Q3_K_XL.gguf"
+     ],
+     "sha256": [
+      "30a1353e67c9795e375dac8a19d25429ace0ec2b6ca55436406ee02d2603a218"
+     ]
+    },
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 0.5,
+     "files": [
+      "Qwen3.5-0.8B-UD-Q4_K_XL.gguf"
+     ],
+     "sha256": [
+      "3177ebd67afe4438374da19e690bc1b98756f7e0fea9240e1be404336156a7b5"
+     ]
+    },
+    {
+     "q": "Q6_K",
+     "sizeGB": 0.6,
+     "files": [
+      "Qwen3.5-0.8B-Q6_K.gguf"
+     ],
+     "sha256": [
+      "8408c5c222111cec253682b49eece2a02ed641ded68490001ec4ee160e71098e"
+     ]
+    },
+    {
+     "q": "Q5_K_XL",
+     "sizeGB": 0.6,
+     "files": [
+      "Qwen3.5-0.8B-UD-Q5_K_XL.gguf"
+     ],
+     "sha256": [
+      "299824f81e5a1d84bf49db6b603b1c002a4e910c6e9f242a504ddc51e758ee0e"
+     ]
+    },
+    {
+     "q": "Q6_K_XL",
+     "sizeGB": 0.7,
+     "files": [
+      "Qwen3.5-0.8B-UD-Q6_K_XL.gguf"
+     ],
+     "sha256": [
+      "8f0cb1e8e058e45c7d9676fcd4da2f08eb62ff537da747a6ffc7157c1f6a5684"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 0.8,
+     "files": [
+      "Qwen3.5-0.8B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "0ad885ffd4bb022fc4f0d33a3308fa108ef8613159d3b3a67e23abca056b7a6c"
+     ]
+    }
+   ],
+   "downloads": 1161262,
+   "mmproj": "mmproj-BF16.gguf"
   },
   {
    "id": "minicpm5-2b",
@@ -30,7 +164,30 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Very small helper, short code snippets."
+   "notes": "Very small helper, short code snippets.",
+   "quants": [
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 1.5,
+     "files": [
+      "MiniCPM5-2B-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "ec2d5801640099e97d8d7e8003ad4d81f336e757811f03a26173dddf386602fd"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 2.5,
+     "files": [
+      "MiniCPM5-2B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "c5415f8989bf88a8288f1b55a3cc371af53c07b0faa220a63bd7a990cfaba078"
+     ]
+    }
+   ],
+   "downloads": 691440
   },
   {
    "id": "lfm3-1.7b",
@@ -45,7 +202,60 @@
    "sampling": "--temp 0.3 --min-p 0.15",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Best rated model under 2 GB."
+   "notes": "Best rated model under 2 GB.",
+   "quants": [
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 1,
+     "files": [
+      "LFM3-1.7B-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4"
+     ]
+    },
+    {
+     "q": "Q4_0",
+     "sizeGB": 1,
+     "files": [
+      "LFM3-1.7B-QAD-Q4_0.gguf"
+     ],
+     "sha256": [
+      "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452"
+     ]
+    },
+    {
+     "q": "Q5_K_M",
+     "sizeGB": 1.2,
+     "files": [
+      "LFM3-1.7B-Q5_K_M.gguf"
+     ],
+     "sha256": [
+      "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3"
+     ]
+    },
+    {
+     "q": "Q6_K",
+     "sizeGB": 1.3,
+     "files": [
+      "LFM3-1.7B-Q6_K.gguf"
+     ],
+     "sha256": [
+      "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 1.7,
+     "files": [
+      "LFM3-1.7B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6"
+     ]
+    }
+   ],
+   "downloads": 526267
   },
   {
    "id": "nanbeige4.3-3b",
@@ -60,7 +270,40 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Highest rated small model; thinks a lot before it answers."
+   "notes": "Highest rated small model; thinks a lot before it answers.",
+   "quants": [
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 2.6,
+     "files": [
+      "Nanbeige4.3-3B-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8"
+     ]
+    },
+    {
+     "q": "Q6_K",
+     "sizeGB": 3.5,
+     "files": [
+      "Nanbeige4.3-3B-Q6_K.gguf"
+     ],
+     "sha256": [
+      "5d89fb9600b8ffa82a5291f13b5f1f7f6a3ff38d1c6158668621fbbff4bfca1c"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 4.1,
+     "files": [
+      "Nanbeige4.3-3B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "ce7e36fe9782fbe45d960d3dcca0fce46026b7cffdc7c209ddb8b10b75aad097"
+     ]
+    }
+   ],
+   "downloads": 352898
   },
   {
    "id": "qwen3.5-4b",
@@ -75,7 +318,141 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Small all-rounder with images."
+   "notes": "Small all-rounder with images.",
+   "quants": [
+    {
+     "q": "IQ2_M",
+     "sizeGB": 1.6,
+     "files": [
+      "Qwen3.5-4B-UD-IQ2_M.gguf"
+     ],
+     "sha256": [
+      "cb4c45ca42c0d7777667e94e3963f8e59e939b3665098328ce601feb5be129c1"
+     ]
+    },
+    {
+     "q": "IQ3_XXS",
+     "sizeGB": 1.8,
+     "files": [
+      "Qwen3.5-4B-UD-IQ3_XXS.gguf"
+     ],
+     "sha256": [
+      "00aab66a2359a9afc52f0ab757e61f9be1656e6fcaba8468bd95579a8b2cbc40"
+     ]
+    },
+    {
+     "q": "Q2_K_XL",
+     "sizeGB": 1.8,
+     "files": [
+      "Qwen3.5-4B-UD-Q2_K_XL.gguf"
+     ],
+     "sha256": [
+      "79aa0b583c888976013002f66b9f617070d91cf8de6a09dc775983640ac59463"
+     ]
+    },
+    {
+     "q": "IQ4_XS",
+     "sizeGB": 2.3,
+     "files": [
+      "Qwen3.5-4B-IQ4_XS.gguf"
+     ],
+     "sha256": [
+      "658a9e7e406deb06d0179755e3c14f6a82915a4be4962a2f92a64d948d2e572f"
+     ]
+    },
+    {
+     "q": "Q3_K_XL",
+     "sizeGB": 2.3,
+     "files": [
+      "Qwen3.5-4B-UD-Q3_K_XL.gguf"
+     ],
+     "sha256": [
+      "1874727e4bb6ac23fd0cd134ac6562d2759fe44f37fa68c55197b36526da4e37"
+     ]
+    },
+    {
+     "q": "Q4_0",
+     "sizeGB": 2.4,
+     "files": [
+      "Qwen3.5-4B-Q4_0.gguf"
+     ],
+     "sha256": [
+      "298fcb5fe7a77ccc79745ae24751560c5ac56874caff4bb39b1f2055bd72b8bb"
+     ]
+    },
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 2.6,
+     "files": [
+      "Qwen3.5-4B-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+     ]
+    },
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 2.7,
+     "files": [
+      "Qwen3.5-4B-UD-Q4_K_XL.gguf"
+     ],
+     "sha256": [
+      "b252c5610a42ca82d20fe2a12813e9d069eed89292907e26c783eeb0bc961bc7"
+     ]
+    },
+    {
+     "q": "Q5_K_M",
+     "sizeGB": 2.9,
+     "files": [
+      "Qwen3.5-4B-Q5_K_M.gguf"
+     ],
+     "sha256": [
+      "8814232b85594dcd46c50e5b8b29324a7efe9e746edbe8a3d1df3d3fce7aad39"
+     ]
+    },
+    {
+     "q": "Q5_K_XL",
+     "sizeGB": 3,
+     "files": [
+      "Qwen3.5-4B-UD-Q5_K_XL.gguf"
+     ],
+     "sha256": [
+      "b4c36a8e14a80c21bcab5a067ce342b2e70e28f60b4aa95ad12203fa17b87426"
+     ]
+    },
+    {
+     "q": "Q6_K",
+     "sizeGB": 3.3,
+     "files": [
+      "Qwen3.5-4B-Q6_K.gguf"
+     ],
+     "sha256": [
+      "fdedd781c9ce676ab66b018ca247ff78e8a33c98098a822c1e2d5075e7718f66"
+     ]
+    },
+    {
+     "q": "Q6_K_XL",
+     "sizeGB": 3.9,
+     "files": [
+      "Qwen3.5-4B-UD-Q6_K_XL.gguf"
+     ],
+     "sha256": [
+      "87f58d94410b81429268d8389a3d686e6c6bffecf7852772720fbea059cbbb9d"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 4.2,
+     "files": [
+      "Qwen3.5-4B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "10cc391b403021dd11c614679d2fd92f611c3681d29e29651b717316965d61e1"
+     ]
+    }
+   ],
+   "downloads": 3114236,
+   "mmproj": "mmproj-BF16.gguf"
   },
   {
    "id": "lfm2.5-8b-a1b",
@@ -90,7 +467,130 @@
    "sampling": "--temp 0.3 --min-p 0.15",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Very fast on the CPU."
+   "notes": "Very fast on the CPU.",
+   "quants": [
+    {
+     "q": "IQ2_M",
+     "sizeGB": 2.6,
+     "files": [
+      "LFM2.5-8B-A1B-UD-IQ2_M.gguf"
+     ],
+     "sha256": [
+      "463670a7140a5d9e2a05f05afce1cd55e81ec764bbfd26e80287727d3e48645f"
+     ]
+    },
+    {
+     "q": "Q2_K_XL",
+     "sizeGB": 2.7,
+     "files": [
+      "LFM2.5-8B-A1B-UD-Q2_K_XL.gguf"
+     ],
+     "sha256": [
+      "d5d1a7e009fe87e9f53ce2f2c8a6c8b07d560530837430085240be61055f8fed"
+     ]
+    },
+    {
+     "q": "IQ3_XXS",
+     "sizeGB": 3,
+     "files": [
+      "LFM2.5-8B-A1B-UD-IQ3_XXS.gguf"
+     ],
+     "sha256": [
+      "f460496b7cf64a2cadc951e89884eb7509c0aae32f9f62062d42ebb415cfa675"
+     ]
+    },
+    {
+     "q": "Q3_K_XL",
+     "sizeGB": 3.7,
+     "files": [
+      "LFM2.5-8B-A1B-UD-Q3_K_XL.gguf"
+     ],
+     "sha256": [
+      "1cadae9f79eeffa38d950acc75a6e635ffec2372f6d8fee9c79f6ed05e714986"
+     ]
+    },
+    {
+     "q": "IQ4_XS",
+     "sizeGB": 4,
+     "files": [
+      "LFM2.5-8B-A1B-UD-IQ4_XS.gguf"
+     ],
+     "sha256": [
+      "36a4f1c9fd045794e23978174aefda27971fdc2f257d6d032e3a26c047fe0eca"
+     ]
+    },
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 5,
+     "files": [
+      "LFM2.5-8B-A1B-UD-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "e2c8350d5e6e7c633b2ba4e20805a2c86bc46884cd285e8f3fe36ad917b772c7"
+     ]
+    },
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 5,
+     "files": [
+      "LFM2.5-8B-A1B-UD-Q4_K_XL.gguf"
+     ],
+     "sha256": [
+      "ee7c5e925a04cd672868959e48d199b66d6dcb9f90afe64f219856189e83b27e"
+     ]
+    },
+    {
+     "q": "Q5_K_M",
+     "sizeGB": 5.9,
+     "files": [
+      "LFM2.5-8B-A1B-UD-Q5_K_M.gguf"
+     ],
+     "sha256": [
+      "90e0b86095c6485fd5a9b7fa9822a02ebb103b6846f3eb3648643cea946fe9cf"
+     ]
+    },
+    {
+     "q": "Q5_K_XL",
+     "sizeGB": 6,
+     "files": [
+      "LFM2.5-8B-A1B-UD-Q5_K_XL.gguf"
+     ],
+     "sha256": [
+      "f4ae9cae33235d0e5e81f9bd399ea36bb2c9aff6e1a60d1885f6b535406ed33e"
+     ]
+    },
+    {
+     "q": "Q6_K",
+     "sizeGB": 6.6,
+     "files": [
+      "LFM2.5-8B-A1B-UD-Q6_K.gguf"
+     ],
+     "sha256": [
+      "f5c60637503fcbb479275b1bca9358a315ca5916556f1eeed40013da45a914c3"
+     ]
+    },
+    {
+     "q": "Q6_K_XL",
+     "sizeGB": 7.2,
+     "files": [
+      "LFM2.5-8B-A1B-UD-Q6_K_XL.gguf"
+     ],
+     "sha256": [
+      "de2718c45e69587a0589ebe5f531ed4a99bccf341b2c122b6479ffe28929a9be"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 8.4,
+     "files": [
+      "LFM2.5-8B-A1B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "ec11666b6129f0b4fe893760b66797f22e1c478a561b40e365f2b6930729b8d2"
+     ]
+    }
+   ],
+   "downloads": 49862
   },
   {
    "id": "k2-horizon-7b",
@@ -105,7 +605,50 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Good step up for 8 GB cards."
+   "notes": "Good step up for 8 GB cards.",
+   "quants": [
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 5.2,
+     "files": [
+      "K2-Horizon-7B-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "eb89c15a0ae9712be2ee462bf43802de14200f20f93b73da6eb68c2ebdd28e4e"
+     ]
+    },
+    {
+     "q": "Q5_K_M",
+     "sizeGB": 6,
+     "files": [
+      "K2-Horizon-7B-Q5_K_M.gguf"
+     ],
+     "sha256": [
+      "92a43adc88319346721e15bd8381ff7b6d31c4570a1c090ab8f75f665d92caee"
+     ]
+    },
+    {
+     "q": "Q6_K",
+     "sizeGB": 6.9,
+     "files": [
+      "K2-Horizon-7B-Q6_K.gguf"
+     ],
+     "sha256": [
+      "0af878fe5db053fa63de4a92cb5bd4c1ffc0d09c93de9e1d9c7c19dda1112282"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 8.9,
+     "files": [
+      "K2-Horizon-7B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "5a98a289aba5c8c99ef05c9261287f19e8f586fd679bab45b632eb86b47809bf"
+     ]
+    }
+   ],
+   "downloads": 43677
   },
   {
    "id": "ornith-1.5-9b",
@@ -120,7 +663,51 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Coding model for 8 GB cards, with images."
+   "notes": "Coding model for 8 GB cards, with images.",
+   "quants": [
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 5.4,
+     "files": [
+      "Ornith-1.5-9B-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "70c112196e0b7023803c9762752e46d29e612a92c83f995bc3ba1ceb07e8fab6"
+     ]
+    },
+    {
+     "q": "Q5_K_M",
+     "sizeGB": 6.2,
+     "files": [
+      "Ornith-1.5-9B-Q5_K_M.gguf"
+     ],
+     "sha256": [
+      "e4d9634a3b6546a5c00a8680568fe1125f6c98c704ee51ae52ba07650fb4247d"
+     ]
+    },
+    {
+     "q": "Q6_K",
+     "sizeGB": 7,
+     "files": [
+      "Ornith-1.5-9B-Q6_K.gguf"
+     ],
+     "sha256": [
+      "b6f76e74f86245b3caee014b797c10dca931c4dfdaabfb134eab655f81e4154a"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 9.1,
+     "files": [
+      "Ornith-1.5-9B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "22086870b009dbe9815ee752c48a82de930118a7c5ce5599590892ae03b8b010"
+     ]
+    }
+   ],
+   "downloads": 5784759,
+   "mmproj": "mmproj-Ornith-1.5-9B-BF16.gguf"
   },
   {
    "id": "gemma-4-12b",
@@ -135,7 +722,21 @@
    "sampling": "--temp 1.0 --top-p 0.95 --top-k 64",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Writing and translation, with images."
+   "notes": "Writing and translation, with images.",
+   "quants": [
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 6.3,
+     "files": [
+      "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf"
+     ],
+     "sha256": [
+      "90fd44e29e0d7cffeb0fd00dc73cfdab9ed0b0e95306ecf7821ea634c940c370"
+     ]
+    }
+   ],
+   "downloads": 251771,
+   "mmproj": "mmproj-BF16.gguf"
   },
   {
    "id": "minicpm5-15b",
@@ -150,7 +751,30 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Fast on weak GPUs and on the CPU."
+   "notes": "Fast on weak GPUs and on the CPU.",
+   "quants": [
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 8.5,
+     "files": [
+      "MiniCPM5-15B-A2.5B-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "658e7b698a9ad0a7bd061b9a676a48c5c6acc0cf8bb98e327d6b3c8b306cf523"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 14.9,
+     "files": [
+      "MiniCPM5-15B-A2.5B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03"
+     ]
+    }
+   ],
+   "downloads": 557116
   },
   {
    "id": "gpt-oss-20b",
@@ -165,7 +789,20 @@
    "sampling": "--temp 1.0 --top-p 1.0 --top-k 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Reliable tool calling."
+   "notes": "Reliable tool calling.",
+   "quants": [
+    {
+     "q": "MXFP4",
+     "sizeGB": 11.3,
+     "files": [
+      "gpt-oss-20b-MXFP4.gguf"
+     ],
+     "sha256": [
+      "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+     ]
+    }
+   ],
+   "downloads": 919658
   },
   {
    "id": "qwen4-35b-a3b",
@@ -180,7 +817,155 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 12,
-   "notes": "Best model that still runs well on 8 to 16 GB cards, with images."
+   "notes": "Best model that still runs well on 8 to 16 GB cards, with images.",
+   "quants": [
+    {
+     "q": "IQ2_M",
+     "sizeGB": 24.8,
+     "files": [
+      "UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf",
+      "UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "8d1e8959bfc6d8311ddb67caf71b3334fccff0d74550abccf89b92babd1327cd",
+      "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     ]
+    },
+    {
+     "q": "Q2_K_XL",
+     "sizeGB": 25.8,
+     "files": [
+      "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
+      "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "ba1ed0ef5fb65487e798b3cda07960e525329a6de4f99370507962f0cf124e70",
+      "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     ]
+    },
+    {
+     "q": "IQ3_XXS",
+     "sizeGB": 26.8,
+     "files": [
+      "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
+      "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "0a55bfdb706aef740d138c4d1c4c0ac19ca4d715eaf5c37523bb0a028edc20e4",
+      "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     ]
+    },
+    {
+     "q": "Q3_K_XL",
+     "sizeGB": 28.8,
+     "files": [
+      "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf",
+      "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "00a6fed8ad4548162940ba7e112ab9150f416fd452da5b78394bfc043aa9b5be",
+      "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     ]
+    },
+    {
+     "q": "IQ4_XS",
+     "sizeGB": 29.8,
+     "files": [
+      "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+      "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832",
+      "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     ]
+    },
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 32.8,
+     "files": [
+      "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+      "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433",
+      "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     ]
+    },
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 34.1,
+     "files": [
+      "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+      "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "a890a0e126b81d9718d67d35f848c6e92d63d25e34984d4d2d663cedb40fd9ce",
+      "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     ]
+    },
+    {
+     "q": "Q5_K_M",
+     "sizeGB": 39.5,
+     "files": [
+      "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00001-of-00002.gguf",
+      "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "c771c1adb2327a9948a272853e727b2e416a2e8f05b1f2dd4dfc73a9cb05db5d",
+      "936673997e4764f046df6db5b59875c26b2b7cd0dfeb4e369458b02bb9c2f25e"
+     ]
+    },
+    {
+     "q": "Q5_K_XL",
+     "sizeGB": 40.2,
+     "files": [
+      "UD-Q5_K_XL/Qwen4-35B-A3B-UD-Q5_K_XL-00001-of-00002.gguf",
+      "UD-Q5_K_XL/Qwen4-35B-A3B-UD-Q5_K_XL-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "22db74d363c3e30d1c5d6aee2a73cecbf845cb4d072119bafe2b942cd26639a3",
+      "936673997e4764f046df6db5b59875c26b2b7cd0dfeb4e369458b02bb9c2f25e"
+     ]
+    },
+    {
+     "q": "Q6_K",
+     "sizeGB": 47.4,
+     "files": [
+      "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+      "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "803fa804febe849e9a649f688b158fd1aeaf2a47e4a2a73379987f08e8948745",
+      "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+     ]
+    },
+    {
+     "q": "Q6_K_XL",
+     "sizeGB": 48.6,
+     "files": [
+      "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf",
+      "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "106ea147064cf7844dd3c078c294542cdf71280bb71cd9fed33a3cfebbf41f33",
+      "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 55.9,
+     "files": [
+      "Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+      "Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "6c05843b3969dfe5cddd363859390cbd3c945442feee71928c03a15ac539ba04",
+      "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+     ]
+    }
+   ],
+   "downloads": 53237403,
+   "mmproj": "mmproj-BF16.gguf"
   },
   {
    "id": "flint-v1.1",
@@ -195,7 +980,80 @@
    "sampling": "--temp 1.0 --top-p 0.95 --top-k 20",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Built for coding agents."
+   "notes": "Built for coding agents.",
+   "quants": [
+    {
+     "q": "Q2_K_XL",
+     "sizeGB": 12.7,
+     "files": [
+      "flint-v1.1-UD-Q2_K_XL.gguf"
+     ],
+     "sha256": [
+      "fc6c6d8f852b73fd56d5c602e1928ac943cb9862d4ca9466489fdbfe367f6f33"
+     ]
+    },
+    {
+     "q": "IQ3_XXS",
+     "sizeGB": 13.6,
+     "files": [
+      "flint-v1.1-UD-IQ3_XXS.gguf"
+     ],
+     "sha256": [
+      "ed3bd0d02b69dcb4a9bef0b5dc523ce29287c3ecf3797b2186761e576c34915d"
+     ]
+    },
+    {
+     "q": "Q3_K_XL",
+     "sizeGB": 17.3,
+     "files": [
+      "flint-v1.1-UD-Q3_K_XL.gguf"
+     ],
+     "sha256": [
+      "33a03fc567d6eacfa94445c7f2b6cdd6f08c982e5a653b494b9f72b0647381a3"
+     ]
+    },
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 23.4,
+     "files": [
+      "flint-v1.1-UD-Q4_K_XL.gguf"
+     ],
+     "sha256": [
+      "22053cd4ac82aeb5b2cef4254e0d729635e0e9741796633788fbb9a06e577d59"
+     ]
+    },
+    {
+     "q": "Q5_K_XL",
+     "sizeGB": 27.9,
+     "files": [
+      "flint-v1.1-UD-Q5_K_XL.gguf"
+     ],
+     "sha256": [
+      "bb56dc27cb763d5ba388c1bedce7f2b4e42bf29fa0eb9573a5aa789e2d233507"
+     ]
+    },
+    {
+     "q": "Q6_K_XL",
+     "sizeGB": 33.9,
+     "files": [
+      "flint-v1.1-UD-Q6_K_XL.gguf"
+     ],
+     "sha256": [
+      "6e7702cf230a0c2c79bd66f311bafc4e5ef04fd11ba597e433d1655189b85d0f"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 39.4,
+     "files": [
+      "flint-v1.1-Q8_0.gguf"
+     ],
+     "sha256": [
+      "32f914d5bc3c8762f4fa4b4c3565042350365db79d51e9e523b6fb509ae6684b"
+     ]
+    }
+   ],
+   "downloads": 156800
   },
   {
    "id": "qwen3.8-27b",
@@ -210,7 +1068,131 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Strong coder for 24 GB cards, with images."
+   "notes": "Strong coder for 24 GB cards, with images.",
+   "quants": [
+    {
+     "q": "Q2_K_XL",
+     "sizeGB": 9.3,
+     "files": [
+      "Qwen3.8-27B-UD-Q2_K_XL.gguf"
+     ],
+     "sha256": [
+      "18f1187f38e7994b05c08cb45c674b90b7f17523687c83a4614fe493f7ea739d"
+     ]
+    },
+    {
+     "q": "IQ3_XXS",
+     "sizeGB": 10.2,
+     "files": [
+      "Qwen3.8-27B-UD-IQ3_XXS.gguf"
+     ],
+     "sha256": [
+      "c0b7c3038681ed2e3040456c1dd45f9858b6c2290bed172c70388a94874f3eee"
+     ]
+    },
+    {
+     "q": "Q3_K_XL",
+     "sizeGB": 12.2,
+     "files": [
+      "Qwen3.8-27B-UD-Q3_K_XL.gguf"
+     ],
+     "sha256": [
+      "7b20f0679da6f5c6ec7971e241630f44fe1e123e5c99bfea90c433268b355723"
+     ]
+    },
+    {
+     "q": "IQ4_XS",
+     "sizeGB": 13.4,
+     "files": [
+      "Qwen3.8-27B-UD-IQ4_XS.gguf"
+     ],
+     "sha256": [
+      "4b194b34ecec99fdfb74caef84445ccd01c987de87d96ae8ca50dc434b4b0a38"
+     ]
+    },
+    {
+     "q": "Q4_0",
+     "sizeGB": 15,
+     "files": [
+      "Qwen3.8-27B-Q4_0.gguf"
+     ],
+     "sha256": [
+      "ede16c7b36e578ca87a8c70e011e4b4633a32c831c0ce76d0f474582384e671d"
+     ]
+    },
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 15.4,
+     "files": [
+      "Qwen3.8-27B-UD-Q4_K_M.gguf"
+     ],
+     "sha256": [
+      "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529"
+     ]
+    },
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 16.4,
+     "files": [
+      "Qwen3.8-27B-UD-Q4_K_XL.gguf"
+     ],
+     "sha256": [
+      "2a5f3565f39cf885103da591182c1266da64745737b42b452fd3e675369f1211"
+     ]
+    },
+    {
+     "q": "Q5_K_M",
+     "sizeGB": 18.5,
+     "files": [
+      "Qwen3.8-27B-UD-Q5_K_M.gguf"
+     ],
+     "sha256": [
+      "e2771d4c10c6b77141552ea7a21631067271f17baf918f46a3cba78495f92e1e"
+     ]
+    },
+    {
+     "q": "Q5_K_XL",
+     "sizeGB": 19.5,
+     "files": [
+      "Qwen3.8-27B-UD-Q5_K_XL.gguf"
+     ],
+     "sha256": [
+      "a9c4a1d9f7298dfb00c95dd83241530bc07b141ee01ec6962cd31b39d746837c"
+     ]
+    },
+    {
+     "q": "Q6_K",
+     "sizeGB": 20.5,
+     "files": [
+      "Qwen3.8-27B-UD-Q6_K.gguf"
+     ],
+     "sha256": [
+      "6cac55f876015d6d4b94b1656d23f79f424ac9b583652aedf0633dba116576a8"
+     ]
+    },
+    {
+     "q": "Q6_K_XL",
+     "sizeGB": 23.6,
+     "files": [
+      "Qwen3.8-27B-UD-Q6_K_XL.gguf"
+     ],
+     "sha256": [
+      "701d8fa9ed214ab21bfc130cd2a7df19ca89bbef7713e2dfb19f3c63696aa917"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 27.1,
+     "files": [
+      "Qwen3.8-27B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "a680f44a06920e5d689774823782006aa3acc8db95750323373b24139b67e348"
+     ]
+    }
+   ],
+   "downloads": 7841459,
+   "mmproj": "mmproj-BF16.gguf"
   },
   {
    "id": "muse-glimmer-1.5-30b",
@@ -225,7 +1207,111 @@
    "sampling": "",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Highest rated model that fits a 24 GB card."
+   "notes": "Highest rated model that fits a 24 GB card.",
+   "quants": [
+    {
+     "q": "IQ2_M",
+     "sizeGB": 11.4,
+     "files": [
+      "Muse-Glimmer-1.5-30B-UD-IQ2_M.gguf"
+     ],
+     "sha256": [
+      "83973dd66f8775abfddc37c5cf19c84be5e5834fd07ae50c1cfbe0dcfacd5043"
+     ]
+    },
+    {
+     "q": "Q2_K_XL",
+     "sizeGB": 11.6,
+     "files": [
+      "Muse-Glimmer-1.5-30B-UD-Q2_K_XL.gguf"
+     ],
+     "sha256": [
+      "757a054e63a25605232c29a333909737d67536b99e1ba04416fdcd706ce95b26"
+     ]
+    },
+    {
+     "q": "IQ3_XXS",
+     "sizeGB": 12.2,
+     "files": [
+      "Muse-Glimmer-1.5-30B-UD-IQ3_XXS.gguf"
+     ],
+     "sha256": [
+      "918bf98a2073289dae48e07bfcd3de764140a68ae1fda41e472cc99328ad4de1"
+     ]
+    },
+    {
+     "q": "Q3_K_XL",
+     "sizeGB": 13.1,
+     "files": [
+      "Muse-Glimmer-1.5-30B-UD-Q3_K_XL.gguf"
+     ],
+     "sha256": [
+      "8a52c27e22b8b87391d601a379ba122d27dc7e23b97ac7a477e85ea34cf8e5e0"
+     ]
+    },
+    {
+     "q": "IQ4_XS",
+     "sizeGB": 14.6,
+     "files": [
+      "Muse-Glimmer-1.5-30B-UD-IQ4_XS.gguf"
+     ],
+     "sha256": [
+      "99ffe674d68fe1fa100f27b635cf7f75387f08a1660accad96a27609b89f412b"
+     ]
+    },
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 14.6,
+     "files": [
+      "Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf"
+     ],
+     "sha256": [
+      "638bff03d01a73b9a6efb869f8044e629f42664e947d1fc41956cdc192d584fa"
+     ]
+    },
+    {
+     "q": "Q5_K_M",
+     "sizeGB": 17.9,
+     "files": [
+      "Muse-Glimmer-1.5-30B-UD-Q5_K_M.gguf"
+     ],
+     "sha256": [
+      "522167651d54599f1531eff28071d08617be6128256eb2079afae07f0662f349"
+     ]
+    },
+    {
+     "q": "Q5_K_XL",
+     "sizeGB": 20.3,
+     "files": [
+      "Muse-Glimmer-1.5-30B-UD-Q5_K_XL.gguf"
+     ],
+     "sha256": [
+      "875403b2b9fa8764ad62953b323f196814361ef3067f50e645f329f31869cb54"
+     ]
+    },
+    {
+     "q": "Q6_K_XL",
+     "sizeGB": 24.4,
+     "files": [
+      "Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf"
+     ],
+     "sha256": [
+      "0ebdc4f468f57a18a26afb9bb1d62cef9afb8d98d88c2dc669a6632412606bfc"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 27.6,
+     "files": [
+      "Muse-Glimmer-1.5-30B-Q8_0.gguf"
+     ],
+     "sha256": [
+      "3ecb6a111c87cd1ebf51898b2f5472d2d4faeb639ca9dfa058d34fac19a3e77f"
+     ]
+    }
+   ],
+   "downloads": 4918371,
+   "mmproj": "mmproj-Muse-Glimmer-1.5-30B-BF16.gguf"
   },
   {
    "id": "mistral-5-nano",
@@ -240,7 +1326,53 @@
    "sampling": "",
    "thinking": true,
    "tableGB": 0,
-   "notes": "For 48 GB and more. Check its licence before commercial use."
+   "notes": "For 48 GB and more. Check its licence before commercial use.",
+   "quants": [
+    {
+     "q": "Q2_K_XL",
+     "sizeGB": 35.7,
+     "files": [
+      "NemoChonk-Nano-95B-A7B-Preview-UD-Q2_K_XL.gguf"
+     ],
+     "sha256": [
+      "fd09188dc98e3e33729367362be9d7287440c0c5a727de7b8f621d54efbad329"
+     ]
+    },
+    {
+     "q": "IQ3_XXS",
+     "sizeGB": 38.6,
+     "files": [
+      "NemoChonk-Nano-95B-A7B-Preview-UD-IQ3_XXS.gguf"
+     ],
+     "sha256": [
+      "188ff74867fc4e4658269c961164232537bb8a7bc1666b6d91a780c1a5861e29"
+     ]
+    },
+    {
+     "q": "Q3_K_XL",
+     "sizeGB": 46.5,
+     "files": [
+      "NemoChonk-Nano-95B-A7B-Preview-UD-Q3_K_XL.gguf"
+     ],
+     "sha256": [
+      "47fc2bff47fa9bfa7298aac15229bb436e843fd4d1340b29928a1d7f48687821"
+     ]
+    },
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 49.7,
+     "files": [
+      "UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf",
+      "UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "acaa1922b5c5ec587179a7781ae1d144a985b7929406e9a21c4d59dc0a594c8d",
+      "c874ab8b2eac25887ac94889ef1bf966f91945e35f107f020d1f1b84b94ff5c4"
+     ]
+    }
+   ],
+   "downloads": 4138567,
+   "mmproj": "mmproj-BF16.gguf"
   },
   {
    "id": "nemotron-3.5-super-vl",
@@ -255,7 +1387,23 @@
    "sampling": "",
    "thinking": true,
    "tableGB": 0,
-   "notes": "For 96 GB class machines."
+   "notes": "For 96 GB class machines.",
+   "quants": [
+    {
+     "q": "Q4_K_M",
+     "sizeGB": 65.3,
+     "files": [
+      "NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_K_M-00001-of-00002.gguf",
+      "NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_K_M-00002-of-00002.gguf"
+     ],
+     "sha256": [
+      "7e8ccf2ec6290679294b6940aa1f4e3e93808f714879446db5086e7eee0fb214",
+      "6d256028e7feebe04bdf2d3bb423cc2528f060d2334f021917d2b4d73628ed02"
+     ]
+    }
+   ],
+   "downloads": 91919,
+   "mmproj": "mmproj-NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16.gguf"
   },
   {
    "id": "ornith-1.5-122b",
@@ -270,7 +1418,131 @@
    "sampling": "--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0",
    "thinking": true,
    "tableGB": 0,
-   "notes": "Large coding model for 64 to 96 GB."
+   "notes": "Large coding model for 64 to 96 GB.",
+   "quants": [
+    {
+     "q": "Q2_K_XL",
+     "sizeGB": 41.5,
+     "files": [
+      "Ornith-1.5-122B-UD-Q2_K_XL.gguf"
+     ],
+     "sha256": [
+      "93fb32cfb1c31b34df426b4a41d961bdaffcddbbd217d850262136cf3689ba66"
+     ]
+    },
+    {
+     "q": "IQ3_XXS",
+     "sizeGB": 46.1,
+     "files": [
+      "Ornith-1.5-122B-UD-IQ3_XXS.gguf"
+     ],
+     "sha256": [
+      "027a9a480e8bcc6079fcf834e368467a169953561fb4b98dc9528d6185c8a438"
+     ]
+    },
+    {
+     "q": "Q3_K_XL",
+     "sizeGB": 55.7,
+     "files": [
+      "UD-Q3_K_XL/Ornith-1.5-122B-UD-Q3_K_XL-00001-of-00003.gguf",
+      "UD-Q3_K_XL/Ornith-1.5-122B-UD-Q3_K_XL-00002-of-00003.gguf",
+      "UD-Q3_K_XL/Ornith-1.5-122B-UD-Q3_K_XL-00003-of-00003.gguf"
+     ],
+     "sha256": [
+      "d8a23c487741fdac7026e10013fa8e320502cf01048a2333b2db8ba2a9f74fe5",
+      "95f76e67ffc49e2b0b4a4dfe5c42269b4b275ecf9e3696f599f3eeac92180323",
+      "1c4b52bbb1d45a21b5b7927429a5c80f264c688f2d14ed50ba0b6da0260d4028"
+     ]
+    },
+    {
+     "q": "Q4_K_XL",
+     "sizeGB": 74.2,
+     "files": [
+      "UD-Q4_K_XL/Ornith-1.5-122B-UD-Q4_K_XL-00001-of-00003.gguf",
+      "UD-Q4_K_XL/Ornith-1.5-122B-UD-Q4_K_XL-00002-of-00003.gguf",
+      "UD-Q4_K_XL/Ornith-1.5-122B-UD-Q4_K_XL-00003-of-00003.gguf"
+     ],
+     "sha256": [
+      "7159d31a6a6ce5528500b490880383844c3c9b21fcdaad94e66c9e65233ff359",
+      "e66952128394bb4c75554c7e10a12a8b63dd1c7f049d876a02885a946e30c1c3",
+      "21325ec18a9e3210eeffada0fc327a25a79171918f1d04f8f0a06b61866ac9ba"
+     ]
+    },
+    {
+     "q": "Q5_K_XL",
+     "sizeGB": 88.1,
+     "files": [
+      "UD-Q5_K_XL/Ornith-1.5-122B-UD-Q5_K_XL-00001-of-00003.gguf",
+      "UD-Q5_K_XL/Ornith-1.5-122B-UD-Q5_K_XL-00002-of-00003.gguf",
+      "UD-Q5_K_XL/Ornith-1.5-122B-UD-Q5_K_XL-00003-of-00003.gguf"
+     ],
+     "sha256": [
+      "8ef82af5830f24e93f1e18b58ec8281f77e6c35542f0965c4de1aa674419a06f",
+      "7c8cd3439a301802d9888fe61b4c5206f7ff71d322e8060274b8d8e2839152d1",
+      "4399a9fce998b7f3d57cea70eb0dfbc475e2776d73973b8b7dfd985fa421ba1e"
+     ]
+    },
+    {
+     "q": "Q6_K_XL",
+     "sizeGB": 106.4,
+     "files": [
+      "UD-Q6_K_XL/Ornith-1.5-122B-UD-Q6_K_XL-00001-of-00004.gguf",
+      "UD-Q6_K_XL/Ornith-1.5-122B-UD-Q6_K_XL-00002-of-00004.gguf",
+      "UD-Q6_K_XL/Ornith-1.5-122B-UD-Q6_K_XL-00003-of-00004.gguf",
+      "UD-Q6_K_XL/Ornith-1.5-122B-UD-Q6_K_XL-00004-of-00004.gguf"
+     ],
+     "sha256": [
+      "45195675714ff99b0b0044e23c0bb2a7b6ab8f3e027baf48b5c995be2e5928c5",
+      "5a967c2810f1ed1d8ebe6b4803d99b4e31b700a38253b78726b57551df4d5886",
+      "d178535a1f0bb49fe15570a9768152df1e7ada5f851ca71a3f8845cda89d9f44",
+      "4c11e6227b6554352c82dbaa31a5c7f12dfabe58d232eadfacea40653c9b2bf2"
+     ]
+    },
+    {
+     "q": "Q8_0",
+     "sizeGB": 123.5,
+     "files": [
+      "Q8_0/Ornith-1.5-122B-Q8_0-00001-of-00004.gguf",
+      "Q8_0/Ornith-1.5-122B-Q8_0-00002-of-00004.gguf",
+      "Q8_0/Ornith-1.5-122B-Q8_0-00003-of-00004.gguf",
+      "Q8_0/Ornith-1.5-122B-Q8_0-00004-of-00004.gguf"
+     ],
+     "sha256": [
+      "e9dbc5401757506c6bbb04dba3bf65decc6435aaf0733f1e95cc58a9332166fc",
+      "c1ea340f63c932895417f7c2e7c4967b4b56f3e5a3f981242d0482c662aae2b8",
+      "644c26a3d8cab405186ef545e4071b433a23c2a359e45434c822d9c48884eb4c",
+      "43bdc1b0cb764b5531d320816fb6004245256a414bfd55f1fdb69e3db42eaa57"
+     ]
+    }
+   ],
+   "downloads": 1420574,
+   "mmproj": "mmproj-BF16.gguf"
+  }
+ ],
+ "untested": [
+  {
+   "repo": "unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF",
+   "totalB": 7.5,
+   "downloads": 778282,
+   "created": "2026-10-23"
+  },
+  {
+   "repo": "ggml-org/Flint-v1.1-GGUF",
+   "totalB": 39.8,
+   "downloads": 184247,
+   "created": "2026-12-02"
+  },
+  {
+   "repo": "ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF",
+   "totalB": 30.5,
+   "downloads": 151112,
+   "created": "2026-10-22"
+  },
+  {
+   "repo": "ggml-org/LFM3-Omni-2B-GGUF",
+   "totalB": 1.7,
+   "downloads": 105169,
+   "created": "2026-10-28"
   }
  ]
 }
