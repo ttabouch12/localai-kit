@@ -16,7 +16,7 @@ let BC = {}; try { BC = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'br
 const PVE_URL = process.env.LOCALAI_PVE_URL || BC.secondUrl || '' // optional second model server in your network (config\bridge.json: { "secondUrl": "http://<ip>:8091" }), model name "pve"
 const LOG = path.join(ROOT, 'logs', 'mcp-usage.jsonl')
 const MAX_FILE_CHARS = Math.min(200000, Math.round((+cfg().ctx || 131072) * 1.5)) // fits the context of the model with room to answer
-const VERSION = '1.7.0'
+const VERSION = '1.7.1'
 const REPLY_DEADLINE_S = Number(process.env.LOCALAI_DEADLINE_S || 110) // host gives up near 140 s
 const jobs = new Map() // id -> { name, started, done, text, isError }
 let jobSeq = 0
@@ -24,6 +24,8 @@ let jobSeq = 0
 function cfg() {
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'llm.json'), 'utf8').replace(/^\uFEFF/, '')) } catch { return {} }
 }
+// the workspace may be a link to another drive; without that drive, work in the install folder
+function workDir() { const w = path.join(ROOT, 'workspace'); try { fs.readdirSync(w); return w } catch { return ROOT } }
 function logUse(rec) {
   try { fs.mkdirSync(path.dirname(LOG), { recursive: true }); fs.appendFileSync(LOG, JSON.stringify({ t: new Date().toISOString(), ...rec }) + '\n') } catch {}
 }
@@ -344,7 +346,7 @@ async function callTool(name, a) {
     return r.text + notes + check + footer(r)
   }
   if (name === 'local_shell') {
-    const cwd = a.cwd || path.join(ROOT, 'workspace')
+    const cwd = a.cwd || workDir()
     const max = a.max_chars || 6000
     const pre = '[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference="SilentlyContinue"; '
     const r = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', pre + a.command],
@@ -367,7 +369,7 @@ async function callTool(name, a) {
     const cli = findPi()
     if (!cli) throw new Error('Pi is not installed (npm i -g @earendil-works/pi-coding-agent)')
     const c = cfg()
-    const cwd = a.cwd || path.join(ROOT, 'workspace')
+    const cwd = a.cwd || workDir()
     const args = [cli, '--mode', 'json', '--no-session']
     const agentModel = pickModel(a.model, 'agent')
     if (agentModel === 'pve' || agentModel === 'npu') return 'ERROR: the side models (pve, npu) cannot run agent jobs; use local_ask with model pve for small single-shot jobs, or an agent on the laptop.'
