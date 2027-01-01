@@ -14,8 +14,8 @@ const ROOT = path.resolve(__dirname, '..')
 const GATE = process.env.LOCALAI_URL || 'http://127.0.0.1:8089'
 const PVE_URL = process.env.LOCALAI_PVE_URL || 'http://192.168.1.171:8091' // Proxmox LXC 210: gpt-oss-20b on CPU, ~8 tok/s gen, ~17 tok/s prompt, unloads itself when idle
 const LOG = path.join(ROOT, 'logs', 'mcp-usage.jsonl')
-const MAX_FILE_CHARS = 160000 // ~45K tokens: fits the 64K context with room to answer
-const VERSION = '1.3.1'
+const MAX_FILE_CHARS = 200000 // up to ~105K tokens: fits the 128K context with room to answer
+const VERSION = '1.5.0'
 const REPLY_DEADLINE_S = Number(process.env.LOCALAI_DEADLINE_S || 110) // host gives up near 140 s
 const jobs = new Map() // id -> { name, started, done, text, isError }
 let jobSeq = 0
@@ -34,8 +34,10 @@ function clip(s, max) {
 }
 
 // ---------------------------------------------------------------- local model
-// main = Qwen4 on PolyStrata; vision/long = Qwen3.6 on llama.cpp (images, 128K context, fallback). Old role names map to these two.
-const ROLES = { main: 'qwen4-35b-a3b', agent: 'qwen4-35b-a3b', code: 'qwen4-35b-a3b', deep: 'qwen4-35b-a3b', careful: 'qwen4-35b-a3b', fast: 'qwen4-35b-a3b', light: 'qwen4-35b-a3b', qwen4: 'qwen4-35b-a3b', arc: 'qwen4-35b-a3b', helper: 'qwen4-35b-a3b', npu: 'qwen4-35b-a3b', background: 'qwen4-35b-a3b', vision: 'qwen3.6-35b-a3b-max', long: 'qwen3.6-35b-a3b-max', qwen36: 'qwen3.6-35b-a3b-max', nemotron: 'qwen3.6-35b-a3b-max', auto: 'auto', pve: 'pve', proxmox: 'pve' }
+// One main model for everything (Qwen4: text, images, 128K context). npu = small helper on the AI Boost chip, pve = Proxmox box.
+const Q4 = 'qwen4-35b-a3b'
+const ROLES = { main: Q4, agent: Q4, code: Q4, deep: Q4, careful: Q4, fast: Q4, light: Q4, vision: Q4, long: Q4, qwen4: Q4, auto: 'auto', npu: 'npu', helper: 'npu', background: 'npu', pve: 'pve', proxmox: 'pve' }
+const remoteModel = m => ['pve', 'npu'].includes(pickModel(m, 'auto'))
 function pickModel(m, dflt) { const k = String(m || dflt || 'auto').toLowerCase(); return ROLES[k] || m }
 async function chat(messages, maxTokens = 2048, timeoutS = 600, model, opts = {}) {
   const c = cfg()
@@ -48,7 +50,8 @@ async function chat(messages, maxTokens = 2048, timeoutS = 600, model, opts = {}
   })
   if (!r.ok) throw new Error(`local model HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`)
   const j = await r.json()
-  const text = (j.choices?.[0]?.message?.content || '').trim()
+  let text = (j.choices?.[0]?.message?.content || '').trim()
+  if (j.choices?.[0]?.finish_reason === 'length') text += '\n[CUT OFF at the token limit: this answer is incomplete. Ask again with a larger max_tokens or a narrower question.]'
   const u = j.usage || {}
   const secs = Math.round((Date.now() - t0) / 100) / 10
   const mname = remote ? 'pve-gpt-oss-20b' : (model && model !== 'auto' ? model : c.alias)
@@ -164,12 +167,13 @@ const TOOLS = [
       type: 'object',
       properties: {
         prompt: { type: 'string', description: 'What to do. Ask for a short, specific answer.' },
-        files: { type: 'array', items: { type: 'string' }, description: 'Absolute Windows paths of files or folders to include (up to ~160K chars in total).' },
+        files: { type: 'array', items: { type: 'string' }, description: 'Absolute Windows paths of files or folders to include (up to ~200K chars in total).' },
         system: { type: 'string', description: 'Optional system prompt.' },
         mode: { type: 'string', description: 'Set "code" for writing or reviewing code: low randomness (temperature 0.2, top_p 0.9, no repeat penalty).' },
         temperature: { type: 'number', description: 'Override sampling temperature (0-1.5).' },
-        model: { type: 'string', description: 'Local model role: main/agent/code/deep = Qwen4 35B on PolyStrata (default, ~46 tok/s writing, ~900 tok/s reading, 64K context, text only; best coding results), vision/long = Qwen3.6 35B (images, 128K context, ~28 tok/s, fallback), pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s; SHORT inputs only, in parallel with a laptop job, never for agents), auto = whatever is loaded. Switching models costs ~20-40 s. Default: ask=auto, agent=main.' },
-        max_tokens: { type: 'integer', description: 'Answer length limit (default 2048).' }
+        model: { type: 'string', description: 'Local model role: main = Qwen4 35B (default for everything: text, code, images, inputs up to ~110K tokens; ~40-60 tok/s), npu = Qwen3 4B on the Intel AI Boost chip (~10 tok/s, inputs under ~9,000 characters; only simple side jobs such as titles, short summaries and classification while the main model is busy; weak at logic and translation; no agent jobs), pve = gpt-oss-20b on the Proxmox box (~8 tok/s, short inputs). Default: ask=auto, agent=main.' },
+        max_tokens: { type: 'integer', description: 'Limit for the visible answer (default 3000). Room for the model to think is added on top.' },
+        effort: { type: 'string', enum: ['low', 'high'], description: 'How hard the model thinks. high = default (30/30 on the quality test, ~9 s per answer). low = about a third faster, for simple lookups only (27/30).' }
       },
       required: ['prompt']
     }
@@ -200,7 +204,7 @@ const TOOLS = [
         min_bytes: { type: 'integer', description: 'Smallest acceptable size per deliverable (default 200). A stub below this reports TOO SMALL.' },
         check: { type: 'string', description: 'PowerShell command run in cwd AFTER the agent finishes, e.g. ".\\gradlew.bat assembleDebug -q", "node --check probe.js; node probe.js https://x", "npm test". Exit code 0 = CHECK PASS. Strongly recommended: it is the real verdict.' },
         cwd: { type: 'string', description: 'Working folder (default C:\\LocalAI\\workspace).' },
-        model: { type: 'string', description: 'Local model role: main/agent/code/deep = Qwen4 35B on PolyStrata (default, ~46 tok/s writing, ~900 tok/s reading, 64K context, text only; best coding results), vision/long = Qwen3.6 35B (images, 128K context, ~28 tok/s, fallback), pve = Proxmox server, gpt-oss-20b on CPU (~8 tok/s; SHORT inputs only, in parallel with a laptop job, never for agents), auto = whatever is loaded. Switching models costs ~20-40 s. Default: ask=auto, agent=main.' },
+        model: { type: 'string', description: 'Local model role: main = Qwen4 35B (default for everything: text, code, images, inputs up to ~110K tokens; ~40-60 tok/s), npu = Qwen3 4B on the Intel AI Boost chip (~10 tok/s, inputs under ~9,000 characters; only simple side jobs such as titles, short summaries and classification while the main model is busy; weak at logic and translation; no agent jobs), pve = gpt-oss-20b on the Proxmox box (~8 tok/s, short inputs). Default: ask=auto, agent=main.' },
         timeout_s: { type: 'integer', description: 'Default 480, max 1200. Short is better: split big jobs.' },
         idle_s: { type: 'integer', description: 'Stop after this many seconds without a tool call (default 240, max 600). Use ~420 for jobs that write a long file in one go.' }
       },
@@ -222,7 +226,7 @@ const TOOLS = [
   },
   {
     name: 'local_cache',
-    description: 'Save or restore the local model\'s processed context (KV cache) on disk, so a big input (API spec, repo files) is read once and reused in later calls. action: save (after a local_ask that read the files), restore (before asking about the same files), list, erase. Works only with model "long" (Qwen3.6 on llama.cpp), not with the main model.',
+    description: 'Save or restore the local model\'s processed context (KV cache) on disk, so a big input (API spec, repo files) is read once and reused in later calls. action: save (after a local_ask that read the files), restore (before asking about the same files), list, erase. Not available on the current main model (it reuses recent inputs from RAM by itself); kept for llama.cpp models.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -278,20 +282,24 @@ async function callWithDeadline(name, a) {
 async function callTool(name, a) {
   if (name === 'local_ask') {
     const inp = readInputs(a.files)
-    if (pickModel(a.model, 'auto') === 'pve' && inp.text.length > 9000) { inp.text = inp.text.slice(0, 9000); inp.notes.push('pve reads only ~17 tok/s: input cut to 9000 chars; use the laptop model for big inputs') }
+    if (remoteModel(a.model) && inp.text.length > 9000) { inp.text = inp.text.slice(0, 9000); inp.notes.push('this side model takes small inputs only: cut to 9000 chars; use the main model for big inputs') }
     const msgs = []
-    msgs.push({ role: 'system', content: a.system || 'You are a precise assistant. Answer briefly and concretely. Use only facts present in the input. Copy names, identifiers, keys and numbers exactly as they appear in the input, in backticks. Never invent or guess identifiers; if something is not in the input, say "not found in input".' })
+    msgs.push({ role: 'system', content: a.system || 'You are a precise assistant. Work the problem out fully and check your result before you answer; then keep the visible answer short and concrete. Use only facts present in the input. When two places in the input disagree, prefer the later or more specific one and say so. Copy names, identifiers, keys and numbers exactly as they appear in the input, in backticks. Never invent or guess identifiers; if something is not in the input, say "not found in input".' })
     let user = a.prompt
     if (inp.text) user = `${inp.text}\n\n===== TASK =====\n${a.prompt}`
     msgs.push({ role: 'user', content: user })
     const opts = a.mode === 'code' ? { temperature: 0.2, top_p: 0.9, repeat_penalty: 1.0, presence_penalty: 0 } : {}
     if (typeof a.temperature === 'number') opts.temperature = a.temperature
-    const r = await chat(msgs, a.max_tokens || 2048, 600, pickModel(a.model, inp.text.length > 120000 ? 'long' : a.mode === 'code' ? 'code' : 'auto'), opts)
+    if (!remoteModel(a.model)) opts.chat_template_kwargs = { reasoning_effort: a.effort === 'low' ? 'low' : 'high' }
+    const r = await chat(msgs, (a.max_tokens || 3000) + (remoteModel(a.model) ? 0 : a.effort === 'low' ? 6000 : 16000), 900, pickModel(a.model, a.mode === 'code' ? 'code' : 'auto'), opts)
     const notes = inp.notes.length ? `\n[input notes: ${inp.notes.join('; ')}]` : ''
     let check = ''
     if (inp.text) {
       const ids = [...new Set([...r.text.matchAll(/`([^`\n]{2,80})`/g)].map(m => m[1].trim()).concat([...r.text.matchAll(/\b[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+\b/g)].map(m => m[0])))]
-      const missing = ids.filter(x => !/^\d/.test(x) && !inp.text.includes(x)).slice(0, 12)
+      // a combined expression counts as found when every name and number inside it is in the input
+      const flat = inp.text.replace(/\s+/g, ' ')
+      const found = x => flat.includes(x.replace(/\s+/g, ' ')) || (w => w.length > 0 && w.every(y => flat.includes(y)))(x.match(/0x[0-9a-fA-F]+|[A-Za-z_$][\w$]*|\d+/g) || [])
+      const missing = ids.filter(x => !/^\d/.test(x) && !found(x)).slice(0, 12)
       if (missing.length) check = `\n[UNVERIFIED: not found verbatim in the input: ${missing.join(', ')}. Treat these as guesses.]`
       else if (ids.length) check = `\n[verified: ${ids.length} names found verbatim in the input]`
     }
@@ -311,7 +319,7 @@ async function callTool(name, a) {
         const s = await chat([
           { role: 'system', content: 'You condense command output. Answer the question briefly. Every claim must quote the exact output line that supports it. Do not infer states, statuses or relationships that are not literally printed; if the output does not say it, write "not shown in output". If the output is empty or has no matching lines, say so as a failure.' },
           { role: 'user', content: `Command: ${a.command}\nExit code: ${r.code}\n\nOutput:\n${clip(r.out, MAX_FILE_CHARS)}\n\nQuestion: ${a.summarize}` }
-        ], 1500)
+        ], 6000)
         return head + s.text + footer(s)
       } catch (e) { return head + `[summary failed: ${e.message}]\n` + clip(r.out, max) }
     }
@@ -324,7 +332,7 @@ async function callTool(name, a) {
     const cwd = a.cwd || path.join(ROOT, 'workspace')
     const args = [cli, '--mode', 'json', '--no-session']
     const agentModel = pickModel(a.model, 'agent')
-    if (agentModel === 'pve') return 'ERROR: model pve (Proxmox, ~17 tok/s prompt reading) cannot run agent jobs; use local_ask with model pve for small single-shot jobs, or an agent on the laptop.'
+    if (agentModel === 'pve' || agentModel === 'npu') return 'ERROR: the side models (pve, npu) cannot run agent jobs; use local_ask with model pve for small single-shot jobs, or an agent on the laptop.'
     if (c.alias) args.push('--provider', 'local', '--model', agentModel === 'auto' ? c.alias : agentModel)
     let dl = a.deliverable || []
     if (typeof dl === 'string') { try { dl = dl.trim().startsWith('[') ? JSON.parse(dl) : dl.split(/[;\n]/) } catch { dl = [dl] } }
@@ -402,7 +410,7 @@ async function callTool(name, a) {
     const r = await chat([
       { role: 'system', content: 'Answer only from the pages. For every claim write a line: CLAIM: <short claim> | QUOTE: "<exact words copied from the page, 5-30 words>" | URL: <url>. If the pages do not answer something, write NOT FOUND for it. No other text.' },
       { role: 'user', content: `${doc}\n\n===== QUESTION =====\n${a.question}` }
-    ], 1500, 600, pickModel(a.model, 'deep'), { temperature: 0.2 })
+    ], 9000, 900, pickModel(a.model, 'deep'), { temperature: 0.2 })
     const squash = x => x.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f\u0400-\u04ff]+/g, ' ').trim() // ignore markdown, pipes, quotes, punctuation
     const all = squash(doc)
     const lines = r.text.split(/\r?\n/).filter(l => l.trim())
@@ -421,7 +429,7 @@ async function callTool(name, a) {
     const dir = path.join(ROOT, 'kvcache')
     if (a.action === 'list') { let f = []; try { f = fs.readdirSync(dir).filter(x => x.endsWith('.bin')).map(x => { const st = fs.statSync(path.join(dir, x)); return `${x.replace(/\.bin$/, '')} (${Math.round(st.size / 1048576)} MB, ${new Date(st.mtimeMs).toISOString().slice(0, 16)})` }) } catch {}; return f.length ? f.join('\n') : 'no saved caches' }
     if (!n) throw new Error('name required')
-    if (cfg().engine === 'polystrata') return `NOT SUPPORTED on the main model: ${cfg().alias} runs on PolyStrata, which has no disk cache for prompts. Use model "long" (Qwen3.6 on llama.cpp) for local_ask first, then local_cache.`
+    if (cfg().engine === 'polystrata') return `NOT SUPPORTED on the main model: ${cfg().alias} runs on PolyStrata, which has no disk cache for prompts. Ask follow-up questions with the same files right after each other: the processed text is reused from RAM automatically.`
     const r = await fetch(`${GATE}/slots/0?action=${a.action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ filename: `${n}.bin` }), signal: AbortSignal.timeout(300000) })
     const t = await r.text()
     if (!r.ok) return `FAILED (${r.status}): ${t.slice(0, 300)}. The model server needs --slot-save-path; some models (hybrid/recurrent) may not support it.`

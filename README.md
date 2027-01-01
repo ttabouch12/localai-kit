@@ -52,16 +52,20 @@ Run it in PowerShell. It downloads the kit, asks for admin rights, and opens the
 
 ## Main model: Qwen4 35B-A3B on PolyStrata
 
-Since 2026-12-26 the main model runs on [PolyStrata](https://github.com/VecSzn/PolyStrata) instead of llama.cpp. llama.cpp stays installed for images, long inputs and as a fallback. Measured on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB RAM):
+One model does everything: text, code, images and inputs up to 128K tokens. It runs on [PolyStrata](https://github.com/VecSzn/PolyStrata). Measured on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB RAM): about 40-60 tokens per second writing and 900 reading.
 
-| Model and engine | Writing | Reading | Coding test (4 hidden tests) |
-|---|---|---|---|
-| Qwen4, PolyStrata | 46 tok/s | 906 tok/s | 4/4 twice, 47-77 s |
-| Qwen3.6, PolyStrata | 47 tok/s | 1,376 tok/s | 4/4 twice, 207-246 s |
-| Qwen3.6, llama.cpp | 28 tok/s | 666 tok/s | 3/4, 374 s |
-| Nemotron 3.5, llama.cpp | 31 tok/s | 537 tok/s | 2/4, 151 s |
+Answer quality on a 31-question test with known answers (`payload\bin\quality-bench.js`):
 
-After the normal install, run `payload\polystrata\setup-polystrata.ps1`. It downloads about 32 GB, checks the files, installs a pinned PolyStrata release and makes Qwen4 the default. To go back: `llm-use qwen36max`.
+| Setting | Right | Time per answer |
+|---|---|---|
+| No thinking, "answer briefly" | 12 of 26 | 1-2 s |
+| Low thinking, temperature 0.6 | 27 of 30 | 6 s |
+| **High thinking, temperature 0.6 (used)** | **30 of 30** | 9 s |
+| High thinking, temperature 1.0 | 25 of 30 | 10 s |
+
+The gate applies the best setting to every app. It also answers on Ollama's address (`127.0.0.1:11434`), so apps such as Open Cowork work with their Ollama option. A small Qwen3 4B runs on the Intel NPU (model name `npu`, about 10 tokens per second) for simple side jobs.
+
+After the normal install, run `payload\polystrata\setup-polystrata.ps1`. It downloads about 36 GB, checks the files, installs a pinned PolyStrata release and makes Qwen4 the default.
 
 ## Models in the catalog
 

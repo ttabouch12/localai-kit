@@ -9,14 +9,15 @@ All tools (Pi, OpenCode, OpenWork, claude-local, Telegram, the Claude bridge) ta
 
 | Profile | Model | Engine | Use |
 |---|---|---|---|
-| `qwen4` (default) | Qwen4 35B-A3B, 64K context, text only | PolyStrata | everything |
-| `qwen36max` | Qwen3.6 35B-A3B, 128K context, images | llama.cpp | images (automatic), very long inputs, fallback |
+| `qwen4` (default) | Qwen4 35B-A3B, 128K context, images, thinking on | PolyStrata | everything |
+| model name `npu` | Qwen3 4B on the Intel NPU | OpenVINO (`bin\npu.ps1`) | small side jobs, starts on demand |
+| `qwen36max` (if installed) | Qwen3.6 35B-A3B | llama.cpp | fallback only |
 
 Important: you run on this server. Stopping or switching it ends your current reply. Tell the user to run these commands from a separate terminal.
 
 ## Commands (user runs)
 - `llm-status`: gate, loaded model, RAM, VRAM
-- `llm-use`: list profiles; `llm-use qwen36max` or `llm-use qwen4`: change the default for every tool
+- `llm-use`: list profiles; `llm-use <profile>`: change the default for every tool
 - `llm-stop`: stop the model server (it starts again on the next request)
 - `tune-llm`: llama.cpp profiles only
 
@@ -26,8 +27,9 @@ Important: you run on this server. Stopping or switching it ends your current re
 - Logs: `C:\LocalAI\logs\llm-gate.log`, `polystrata.log`, `llama-server.log`
 
 ## Troubleshooting
-- Model does not start: read `polystrata.log`. Fallback: `llm-use qwen36max`.
+- Model does not start: read `polystrata.log`.
 - Slow: use AC power and "Best performance" mode; close Docker, WSL builds and browsers. Qwen4 needs about 12.5 GB of RAM and 6.5 GB of VRAM.
 - Gate down: `Start-ScheduledTask 'LocalAI Gate'`.
-- Speed reference: Qwen4 46 tok/s writing, 900 tok/s reading; Qwen3.6 on llama.cpp 28 and 670.
+- Speed reference: 40-60 tok/s writing, 900 tok/s reading. About 20 tok/s means too little free RAM.
+- Poor answers: check that the profile `qwen4.json` still has `requestForce` with `reasoning_effort` high and temperature 0.6. Test with `bin\quality-bench.js`.
 - Reinstall PolyStrata only from its pinned release tag (`setup-polystrata.ps1` in localai-kit): newer source code pulls in Visual Studio Build Tools.
