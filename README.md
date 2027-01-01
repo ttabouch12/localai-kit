@@ -97,6 +97,10 @@ The gate applies the best setting to every app. It also answers on Ollama's addr
 
 After the normal install, run `payload\polystrata\setup-polystrata.ps1`. It downloads about 36 GB, checks the files, installs a pinned PolyStrata release and makes Qwen4 the default. For the NPU helper, run `payload\polystrata\setup-npu.ps1` (about 3 GB).
 
+## Claude skill
+
+`skills\local-offload\SKILL.md` tells Claude how to use the local model. Upload `skills\local-offload.zip` once to each Claude account: it is a small loader that reads the newest `SKILL.md` from this repo through your PC (`payload\bin\skill-latest.ps1`). After that, a change pushed here reaches every account by itself. The PC needs the `localai` bridge, a clone of this repo in `Documents\localai-kit` and a git sign-in that can read it.
+
 ## Models in the catalog
 
 | Model | Type | Good for |
