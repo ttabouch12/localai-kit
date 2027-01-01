@@ -27,6 +27,7 @@ if (-not (Test-Path "$t\strata-qwen4-ud-iq4_xs.json")) { throw "PolyStrata setup
 $j = Get-Content "$t\strata-qwen4-ud-iq4_xs.json" -Raw | ConvertFrom-Json
 $a = @($j.args); $a[[array]::IndexOf($a, '--max-context') + 1] = '131072'; if ($a -notcontains '--kv') { $a += '--kv', 'q8_0' }
 $a += '--conversation-cache-min-free-mib', '2560'   # without this the server holds back 7 GB of RAM and runs at half speed
+$v = [array]::IndexOf($a, '--vram-reserve-mib'); if ($v -ge 0) { $a[$v + 1] = '300' } else { $a += '--vram-reserve-mib', '300' }   # about 5% faster than 640 on an 8 GB card, no failure in the tests
 if ($j.vision) { $j.vision.max_tokens = 1024 }
 Set-Prop $j 'reasoning_effort' 'high'; Set-Prop $j 'reasoning_loop_recovery' 'wrap'; Set-Prop $j 'reasoning_close_retry' $true
 $j.args = $a; $j.model_name = 'qwen4-35b-a3b'; $j.port = 8090; $j.log = "$Root\logs\polystrata-engine.log"
@@ -38,7 +39,6 @@ Write-JsonFile "$ProfDir\qwen4.json" ([ordered]@{ profile = 'qwen4'; name = 'Qwe
   port = 8089; serverPort = 8090; idleMinutes = 30; ctx = 131072; vision = $true; mmproj = "$m\mmproj-BF16.gguf"; reasoning = $true
   requestForce = [ordered]@{ chat_template_kwargs = [ordered]@{ reasoning_effort = 'high' }; temperature = 0.6; top_p = 0.95; top_k = 20; min_p = 0; presence_penalty = 0; frequency_penalty = 0 }
   shortAnswer = [ordered]@{ chat_template_kwargs = [ordered]@{ enable_thinking = $false }; temperature = 0.7; top_p = 0.8; top_k = 20; min_p = 0; presence_penalty = 0 } })
-# Optional small model for the Intel NPU: Qwen3 4B (model name "npu"), see bin\npu.ps1. Needs OpenVINO Model Server in $Root\ovms and
-# huggingface.co/Castellan-AI/Qwen3-4B-Instruct-2507-int4-cw-ov in $Root\models\Qwen3-4B-NPU.
+# Optional small model for the Intel NPU: run setup-npu.ps1.
 Use-Profile 'qwen4'
 'Qwen4 on PolyStrata is now the main model.'

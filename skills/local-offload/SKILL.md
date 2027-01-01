@@ -11,8 +11,8 @@ The user runs free local LLMs on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB
 
 | Role / profile | Model and engine | Measured | Use for |
 |---|---|---|---|
-| `main` and every other role name (default) | Qwen4 35B-A3B UD-IQ4_XS on PolyStrata, thinking on | ~40-60 tok/s writing, ~900-1,000 tok/s reading, 128K context, reads images | Everything: code, agent jobs, screenshots, files up to ~200K characters |
-| `npu` | Qwen3 4B on the Intel AI Boost chip | ~10 tok/s, starts in ~10 s, inputs under ~9,000 characters | Titles, short summaries, classification, extraction while the main model is busy. Never logic (0 of 4 on the quality test), translation or agent jobs |
+| `main` and every other role name (default) | Qwen4 35B-A3B UD-IQ4_XS on PolyStrata, thinking on | ~55-60 tok/s writing, ~1,300 tok/s reading, 128K context, reads images, can run small programs while it answers | Everything: code, agent jobs, screenshots, files up to ~200K characters |
+| `npu` | Qwen3 4B on the Intel AI Boost chip | ~10 tok/s, starts in ~10 s, inputs under ~9,000 characters | Titles, short summaries, classification, extraction while the main model is busy. 19 of 22 on a side-job test. Never hard logic (0 of 4 on the quality test), translation into Turkish or agent jobs |
 | `pve` | gpt-oss-20b on the Proxmox box | ~8 tok/s, inputs up to ~9,000 characters, no agent jobs | Small side jobs that must not interrupt the main model |
 
 The gate (127.0.0.1:8089) starts and stops the engines by itself; it also answers on Ollama's address (127.0.0.1:11434), so apps with an Ollama setting work. The npu model runs beside the main one, starts on demand and stops after 10 idle minutes.
@@ -21,6 +21,12 @@ Answer quality (31-question test with computed answers and hidden code tests, `b
 - Thinking off plus "answer briefly", the old setup: 12 of 26. The model had nowhere to reason.
 - Thinking low: 27 of 30, ~6 s per answer. Thinking high, temperature 0.6: 30 of 30, ~9 s. Thinking high, temperature 1.0 (Qwen's own advice): 25 of 30. xhigh: 29 of 30.
 - So the gate forces high thinking and temperature 0.6 for every app. Requests that allow fewer than 1,024 tokens get no thinking: never set a small `max_tokens` on a question that needs reasoning. In `local_ask`, `max_tokens` limits only the visible answer and `effort: "low"` is for simple lookups.
+
+Code tool (bridge 1.6.0): in `local_ask` the main model may run small sandboxed JavaScript programs (no files, no network; attached files are in the variable `INPUT`). On 24 new hard questions: 23 right with it, 21 without, and 24.5 s instead of 31 s per answer (one run each). It is on by default; `effort: "low"` or `tools: false` switches it off. So counting lines, sums over logs, schedules, puzzles and checking a function are now good fits. Without the tool, don't trust "this is optimal": every model tested called wrong plans optimal.
+
+Model comparison, 2027-01-01 (36 hard questions, `bin\hard-bench.js`, one run each): Qwen4 UD-IQ4_XS 30, Swift-Qwen4 IQ3_S 27, Qwen4 GSQ-RCO IQ3_XXS 23 (fastest, 70 tok/s). Flint v1.1 passed the coding job twice (76 s, 35 s) but its server stopped before the hard questions. NPU: Qwen3 4B 19 of 22 at 10 tok/s, Qwen3 8B 17 of 22 at 7 tok/s; LFM3 1.7B, Gemma 4 E4B, MiniCPM5 15B and Granite 4.1 8B don't run on it with OVMS 2026.5.1. Don't repeat these unless the user asks. Test a new model with `bin\model-test.ps1` or `bin\npu-test.ps1`.
+
+Frontier gap (Artificial Analysis Intelligence Index, read 2027-01-01): Claude Opus 5.6 65, Sonnet 5.6 59, Haiku 5.5 34, Qwen4 35B 24 at full size and its highest thinking level. Keep hard judgement with Claude.
 
 Evidence for choosing per job:
 - Feature task with 4 hidden acceptance tests. PolyStrata, 2026-12-26, two runs each: Qwen4 4/4 in 77 s and 47 s; Tiel Coder 35B 4/4 in 211 s and 78 s; Qwen3.6 4/4 in 246 s and 207 s. llama.cpp, 2026-12-18, one run each: Qwen3.6 3/4 in 374 s; Nemotron 2/4 in 151 s. It is one small task, so treat it as a signal, not proof.
@@ -31,10 +37,10 @@ Evidence for choosing per job:
 
 ## Time and cost estimates (main model)
 
-- Reading input: ~900 tokens/s. A 12K-token prompt takes about 13 s; 90K tokens take about 90 s.
-- Writing: ~40-60 tokens/s, less with a long input. Thinking adds 5-35 s per answer. A 300-line file takes 2-4 min; a small multi-file feature with tests takes about 2 min.
+- Reading input: ~1,300 tokens/s for a 12K-token prompt (about 9 s); 92K tokens take about 65 s.
+- Writing: ~55-60 tokens/s. Thinking adds 5-35 s per answer. A 300-line file takes 2-4 min; a small multi-file feature with tests takes about 2 min.
 - First call after idle: ~20-30 s to load. The model unloads after 30 min idle.
-- It uses 11-13 GB of RAM and 6.5 GB of VRAM. If it drops to ~20 tok/s, free RAM is short: close browsers. Don't start it during a big WSL or Android build that needs the RAM; ask the user first.
+- It uses 11-13 GB of RAM and about 6.8 GB of VRAM. If it drops to ~20 tok/s, free RAM is short: close browsers. Don't start it during a big WSL or Android build that needs the RAM; ask the user first.
 
 ## What to hand off, what to keep
 

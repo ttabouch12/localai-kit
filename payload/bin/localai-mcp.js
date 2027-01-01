@@ -15,7 +15,7 @@ const GATE = process.env.LOCALAI_URL || 'http://127.0.0.1:8089'
 const PVE_URL = process.env.LOCALAI_PVE_URL || 'http://192.168.1.171:8091' // Proxmox LXC 210: gpt-oss-20b on CPU, ~8 tok/s gen, ~17 tok/s prompt, unloads itself when idle
 const LOG = path.join(ROOT, 'logs', 'mcp-usage.jsonl')
 const MAX_FILE_CHARS = 200000 // up to ~105K tokens: fits the 128K context with room to answer
-const VERSION = '1.5.0'
+const VERSION = '1.6.0'
 const REPLY_DEADLINE_S = Number(process.env.LOCALAI_DEADLINE_S || 110) // host gives up near 140 s
 const jobs = new Map() // id -> { name, started, done, text, isError }
 let jobSeq = 0
@@ -50,13 +50,43 @@ async function chat(messages, maxTokens = 2048, timeoutS = 600, model, opts = {}
   })
   if (!r.ok) throw new Error(`local model HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`)
   const j = await r.json()
-  let text = (j.choices?.[0]?.message?.content || '').trim()
+  const message = j.choices?.[0]?.message || {}
+  let text = (message.content || '').trim()
   if (j.choices?.[0]?.finish_reason === 'length') text += '\n[CUT OFF at the token limit: this answer is incomplete. Ask again with a larger max_tokens or a narrower question.]'
   const u = j.usage || {}
   const secs = Math.round((Date.now() - t0) / 100) / 10
   const mname = remote ? 'pve-gpt-oss-20b' : (model && model !== 'auto' ? model : c.alias)
   logUse({ tool: 'chat', model: mname, in: u.prompt_tokens || 0, out: u.completion_tokens || 0, secs })
-  return { text, in: u.prompt_tokens || 0, out: u.completion_tokens || 0, secs, model: mname }
+  return { text, in: u.prompt_tokens || 0, out: u.completion_tokens || 0, secs, model: mname, message }
+}
+
+// Code tool: the main model may run small JavaScript programs while it answers (calculate, search all cases, test its own code).
+// The program runs in a separate Node process with --permission: no files, no other programs, no network; stopped after 20 s.
+const RUN_JS = [{ type: 'function', function: { name: 'run_js', description: 'Runs a JavaScript program with Node and returns what it prints with console.log. No files, no network. Use it to calculate, to search all possibilities, to run given code, to count or filter in the input, and to test code you wrote. If the task came with files, their full text is in the variable INPUT.', parameters: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] } } }]
+const RUN_JS_HINT = ' You have the tool run_js. Use it whenever the answer can be calculated, counted, searched exhaustively, or checked by running code. Test functions you write on edge cases before you answer. For plain reading or writing tasks answer directly.'
+const canRunJs = process.allowedNodeEnvironmentFlags.has('--permission')
+function runJs(code, input) {
+  return new Promise(done => {
+    const p = spawn(process.execPath, ['--permission', '-'], { windowsHide: true, env: { SystemRoot: process.env.SystemRoot || '' } })
+    let out = '', err = '', late = false
+    const t = setTimeout(() => { late = true; p.kill('SIGKILL') }, 20000)
+    p.stdout.on('data', d => { if (out.length < 20000) out += d }); p.stderr.on('data', d => { if (err.length < 2000) err += d })
+    p.on('error', e => { clearTimeout(t); done('run_js failed: ' + e.message) }); p.stdin.on('error', () => {})
+    p.on('close', () => { clearTimeout(t); done((clip(out.trim(), 4000) + (err ? '\n[stderr] ' + err.slice(0, 700) : '') + (late ? '\n[stopped after 20 s]' : '')).trim() || '(no output: print the result with console.log)') })
+    p.stdin.end(`const INPUT = ${JSON.stringify(input || '')};\n${code}`)
+  })
+}
+async function chatWithCode(msgs, maxTokens, timeoutS, model, opts, input) {
+  const sum = { in: 0, out: 0, secs: 0 }; let calls = 0, r
+  for (let turn = 0; turn < 10; turn++) {
+    r = await chat(msgs, maxTokens, timeoutS, model, turn < 9 ? { ...opts, tools: RUN_JS } : opts)
+    sum.in += r.in; sum.out += r.out; sum.secs = Math.round((sum.secs + r.secs) * 10) / 10
+    const tc = r.message.tool_calls || []
+    if (!tc.length) break
+    msgs.push(r.message)
+    for (const c of tc) { calls++; let code = ''; try { code = JSON.parse(c.function.arguments).code || '' } catch {} msgs.push({ role: 'tool', tool_call_id: c.id, content: code ? await runJs(code, input) : 'ERROR: send valid JSON arguments with the key "code"' }) }
+  }
+  return { ...r, ...sum, calls }
 }
 
 function readInputs(paths) {
@@ -173,7 +203,8 @@ const TOOLS = [
         temperature: { type: 'number', description: 'Override sampling temperature (0-1.5).' },
         model: { type: 'string', description: 'Local model role: main = Qwen4 35B (default for everything: text, code, images, inputs up to ~110K tokens; ~40-60 tok/s), npu = Qwen3 4B on the Intel AI Boost chip (~10 tok/s, inputs under ~9,000 characters; only simple side jobs such as titles, short summaries and classification while the main model is busy; weak at logic and translation; no agent jobs), pve = gpt-oss-20b on the Proxmox box (~8 tok/s, short inputs). Default: ask=auto, agent=main.' },
         max_tokens: { type: 'integer', description: 'Limit for the visible answer (default 3000). Room for the model to think is added on top.' },
-        effort: { type: 'string', enum: ['low', 'high'], description: 'How hard the model thinks. high = default (30/30 on the quality test, ~9 s per answer). low = about a third faster, for simple lookups only (27/30).' }
+        effort: { type: 'string', enum: ['low', 'high'], description: 'How hard the model thinks. high = default (30/30 on the quality test, ~9 s per answer). low = about a third faster, for simple lookups only (27/30), without the code tool.' },
+        tools: { type: 'boolean', description: 'Default true: the main model may run small sandboxed JavaScript programs while it answers (23/24 instead of 21/24 on hard questions, and faster). false switches that off.' }
       },
       required: ['prompt']
     }
@@ -291,7 +322,10 @@ async function callTool(name, a) {
     const opts = a.mode === 'code' ? { temperature: 0.2, top_p: 0.9, repeat_penalty: 1.0, presence_penalty: 0 } : {}
     if (typeof a.temperature === 'number') opts.temperature = a.temperature
     if (!remoteModel(a.model)) opts.chat_template_kwargs = { reasoning_effort: a.effort === 'low' ? 'low' : 'high' }
-    const r = await chat(msgs, (a.max_tokens || 3000) + (remoteModel(a.model) ? 0 : a.effort === 'low' ? 6000 : 16000), 900, pickModel(a.model, a.mode === 'code' ? 'code' : 'auto'), opts)
+    const useCode = canRunJs && !remoteModel(a.model) && a.effort !== 'low' && a.tools !== false, limit = (a.max_tokens || 3000) + (remoteModel(a.model) ? 0 : a.effort === 'low' ? 6000 : 16000), role = pickModel(a.model, a.mode === 'code' ? 'code' : 'auto')
+    if (useCode) msgs[0].content += RUN_JS_HINT
+    const r = useCode ? await chatWithCode(msgs, limit, 900, role, opts, inp.text) : await chat(msgs, limit, 900, role, opts)
+    if (r.calls) inp.notes.push(`the model ran ${r.calls} small program${r.calls > 1 ? 's' : ''} to work this out`)
     const notes = inp.notes.length ? `\n[input notes: ${inp.notes.join('; ')}]` : ''
     let check = ''
     if (inp.text) {

@@ -52,7 +52,7 @@ Run it in PowerShell. It downloads the kit, asks for admin rights, and opens the
 
 ## Main model: Qwen4 35B-A3B on PolyStrata
 
-One model does everything: text, code, images and inputs up to 128K tokens. It runs on [PolyStrata](https://github.com/VecSzn/PolyStrata). Measured on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB RAM): about 40-60 tokens per second writing and 900 reading.
+One model does everything: text, code, images and inputs up to 128K tokens. It runs on [PolyStrata](https://github.com/VecSzn/PolyStrata). Measured on a Dell Precision 5490 (RTX 2000 Ada 8 GB, 32 GB RAM): about 55-60 tokens per second writing and 1,300 reading.
 
 Answer quality on a 31-question test with known answers (`payload\bin\quality-bench.js`):
 
@@ -63,9 +63,39 @@ Answer quality on a 31-question test with known answers (`payload\bin\quality-be
 | **High thinking, temperature 0.6 (used)** | **30 of 30** | 9 s |
 | High thinking, temperature 1.0 | 25 of 30 | 10 s |
 
+**Code tool.** When Claude asks the local model through the `localai` bridge (`local_ask`), the model may run small JavaScript programs while it answers. They run in a separate Node process without files or network. On 24 new hard questions (planning, logic, maths, code) this raised the result from 21 to 23 right, and an answer took 24.5 s instead of 31 s (one run each).
+
+### Model comparison (1 January 2027)
+
+36 harder questions (`payload\bin\hard-bench.js`), thinking high, temperature 0.6, one run each. The coding job is a small multi-file feature with 4 hidden tests, run twice.
+
+| Model | Hard questions | Coding job | Writing speed |
+|---|---|---|---|
+| **Qwen4 35B-A3B UD-IQ4_XS (used)** | **30 of 36** | 4/4, 4/4 | 55-60 tok/s |
+| Swift-Qwen4 GSQ-RCO IQ3_S | 27 of 36 | 4/4, 4/4 | 59 tok/s |
+| Qwen4 GSQ-RCO IQ3_XXS | 23 of 36 | 4/4, 4/4 | 70 tok/s |
+| Flint v1.1 UD-Q3_K_XL | not tested, the server stopped | 4/4, 4/4 | 42 tok/s |
+
+Two of the 36 questions were unclear in that run and have been reworded since, so new runs are not exactly comparable with this table.
+
+Intel NPU, 22 simple side jobs (`payload\bin\npu-bench.js`):
+
+| Model | Right | Speed | RAM |
+|---|---|---|---|
+| **Qwen3 4B (used)** | **19 of 22** | 10 tok/s | 4.1 GB |
+| Qwen3 8B | 17 of 22 | 7 tok/s | 6.9 GB |
+
+These did not run with OpenVINO Model Server 2026.5.1: LFM3 1.7B and Gemma 4 E4B (NPU compiler error), MiniCPM5 15B (not enough memory), Granite 4.1 8B (the NPU hung on the first request).
+
+### Test a model yourself
+
+- GPU: `model-test.ps1 -Config <strata json> -Label <name> -Body '<settings as JSON>'` runs speed, the coding job and the hard questions, then restores the normal setup. `-Only hard|speed|code` runs one part, `-Reserve 300` sets the video memory kept free.
+- `hard-bench.js --check` prints the right answers and validates the code tests. `HB_SET=2` uses a second set of problems, to check that an improvement is real. `modes-example.json` shows runs with the code tool and with an extra instruction.
+- NPU: `npu-test.ps1 -Dir <model folder> -Label <name> [-Mode think|steps]`.
+
 The gate applies the best setting to every app. It also answers on Ollama's address (`127.0.0.1:11434`), so apps such as Open Cowork work with their Ollama option. A small Qwen3 4B runs on the Intel NPU (model name `npu`, about 10 tokens per second) for simple side jobs.
 
-After the normal install, run `payload\polystrata\setup-polystrata.ps1`. It downloads about 36 GB, checks the files, installs a pinned PolyStrata release and makes Qwen4 the default.
+After the normal install, run `payload\polystrata\setup-polystrata.ps1`. It downloads about 36 GB, checks the files, installs a pinned PolyStrata release and makes Qwen4 the default. For the NPU helper, run `payload\polystrata\setup-npu.ps1` (about 3 GB).
 
 ## Models in the catalog
 

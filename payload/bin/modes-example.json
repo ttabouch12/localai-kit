@@ -1,0 +1,41 @@
+[
+ {
+  "label": "qwen4-plain",
+  "body": {
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "min_p": 0,
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  }
+ },
+ {
+  "label": "qwen4-tools",
+  "body": {
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "min_p": 0,
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "tools": true,
+  "system": "You have the tool run_js. Use it whenever the answer can be calculated, searched exhaustively, or checked by running code. Test functions you write on edge cases before you answer. For plain reading or writing tasks answer directly."
+ },
+ {
+  "label": "qwen4-check",
+  "body": {
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "min_p": 0,
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "system": "Before you answer, check your result in a second, different way. When the task asks for the shortest, smallest or best value, actively try to beat your result before you call it optimal; a plan that merely works is not proof. When you trace code, redo the trace once from the start. For code, test the edge cases in your head."
+ }
+]
